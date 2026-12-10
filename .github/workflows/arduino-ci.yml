@@ -1,0 +1,41 @@
+name: Arduino Firmware CI
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'firmware/**'
+      - '.github/workflows/arduino-ci.yml'
+  pull_request:
+    paths:
+      - 'firmware/**'
+      - '.github/workflows/arduino-ci.yml'
+  workflow_dispatch:
+
+jobs:
+  compile-unor4wifi:
+    name: Compile Firmware v2.1 (Arduino UNO R4 WiFi)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Update core index & install Renesas UNO R4 platform
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:renesas_uno
+
+      - name: Prepare secrets.h template for CI compilation
+        run: |
+          cp firmware/monitor_energia_v2_1/secrets.example.h firmware/monitor_energia_v2_1/secrets.h
+
+      - name: Compile sketch for Arduino UNO R4 WiFi
+        run: |
+          arduino-cli compile \
+            --fqbn arduino:renesas_uno:unor4wifi \
+            --warnings default \
+            firmware/monitor_energia_v2_1

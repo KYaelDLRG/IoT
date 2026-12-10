@@ -1,0 +1,2483 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0f172a">
+  <script>
+    try {
+      const savedScheme = localStorage.getItem("iot_edge_color_scheme");
+      if (savedScheme === "light" || savedScheme === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch {}
+  </script>
+  <title>Monitor de Energía Edge 24/7 — Centro de Decisiones UI/UX (v2.2)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600;700&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Configuración local opcional (protegida en .gitignore) -->
+  <script src="./supabase_config.local.js" onerror="void 0"></script>
+  <style>
+    :root {
+      color-scheme: light dark;
+
+      &:has(> head > meta[name="color-scheme"][content="dark"]) {
+        color-scheme: dark;
+      }
+      &:has(> head > meta[name="color-scheme"][content="light"]) {
+        color-scheme: light;
+      }
+
+      /* Paleta Clínico-Industrial (Light) vs OLED Tech (Dark) — WCAG AA >= 4.5:1 */
+      --bg-light: #f4f7fb;
+      --bg-dark: #0b1120;
+      --surface-light: #ffffff;
+      --surface-dark: #131c31;
+      --surface-alt-light: #e9eff8;
+      --surface-alt-dark: #1b2742;
+      --border-light: #cbd7e8;
+      --border-dark: #2c3e63;
+      --text-light: #0f172a;
+      --text-dark: #f1f5f9;
+      --muted-light: #43546f;
+      --muted-dark: #9db0ce;
+
+      --brand-light: #006d77;
+      --brand-dark: #2dd4bf;
+      --on-brand-light: #ffffff;
+      --on-brand-dark: #042420;
+
+      --ok-light: #0b7242;
+      --ok-dark: #34d399;
+      --ok-bg-light: #e2f7ec;
+      --ok-bg-dark: #063724;
+
+      --warn-light: #9a4406;
+      --warn-dark: #fbbf24;
+      --warn-bg-light: #fef3c7;
+      --warn-bg-dark: #3c2607;
+
+      --err-light: #b91c1c;
+      --err-dark: #f87171;
+      --err-bg-light: #fee2e2;
+      --err-bg-dark: #411217;
+
+      --bg: var(--bg-light);
+      --surface: var(--surface-light);
+      --surface-alt: var(--surface-alt-light);
+      --border: var(--border-light);
+      --text: var(--text-light);
+      --muted: var(--muted-light);
+      --brand: var(--brand-light);
+      --on-brand: var(--on-brand-light);
+      --ok: var(--ok-light);
+      --ok-bg: var(--ok-bg-light);
+      --warn: var(--warn-light);
+      --warn-bg: var(--warn-bg-light);
+      --err: var(--err-light);
+      --err-bg: var(--err-bg-light);
+
+      @media (prefers-color-scheme: dark) {
+        --bg: var(--bg-dark);
+        --surface: var(--surface-dark);
+        --surface-alt: var(--surface-alt-dark);
+        --border: var(--border-dark);
+        --text: var(--text-dark);
+        --muted: var(--muted-dark);
+        --brand: var(--brand-dark);
+        --on-brand: var(--on-brand-dark);
+        --ok: var(--ok-dark);
+        --ok-bg: var(--ok-bg-dark);
+        --warn: var(--warn-dark);
+        --warn-bg: var(--warn-bg-dark);
+        --err: var(--err-dark);
+        --err-bg: var(--err-bg-dark);
+      }
+
+      @supports (color: light-dark(white, black)) {
+        --bg: light-dark(var(--bg-light), var(--bg-dark));
+        --surface: light-dark(var(--surface-light), var(--surface-dark));
+        --surface-alt: light-dark(var(--surface-alt-light), var(--surface-alt-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --text: light-dark(var(--text-light), var(--text-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --brand: light-dark(var(--brand-light), var(--brand-dark));
+        --on-brand: light-dark(var(--on-brand-light), var(--on-brand-dark));
+        --ok: light-dark(var(--ok-light), var(--ok-dark));
+        --ok-bg: light-dark(var(--ok-bg-light), var(--ok-bg-dark));
+        --warn: light-dark(var(--warn-light), var(--warn-dark));
+        --warn-bg: light-dark(var(--warn-bg-light), var(--warn-bg-dark));
+        --err: light-dark(var(--err-light), var(--err-dark));
+        --err-bg: light-dark(var(--err-bg-light), var(--err-bg-dark));
+      }
+
+      --font-sans: "Fira Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "Fira Code", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+      --radius-sm: 0.55rem;
+      --radius-md: 0.85rem;
+      --radius-lg: 1.05rem;
+
+      accent-color: var(--brand);
+      font-family: var(--font-sans);
+      font-size: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Skip link accesible para teclado */
+    .skip-link {
+      position: absolute;
+      inset-block-start: -3.5rem;
+      inset-inline-start: 1rem;
+      z-index: 100;
+      padding: 0.7rem 1.1rem;
+      background: var(--brand);
+      color: var(--on-brand);
+      font-weight: 700;
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+    }
+
+    .skip-link:focus-visible {
+      inset-block-start: 0.75rem;
+    }
+
+    /* Foco visible de alto contraste en toda la interfaz */
+    :is(button, select, input, a, [tabindex="0"]):focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    .app-shell {
+      max-inline-size: 1300px;
+      margin-inline: auto;
+      padding: 1.2rem clamp(1rem, 2.5vw, 1.75rem) 3.5rem;
+    }
+
+    .icon {
+      inline-size: 1.15rem;
+      block-size: 1.15rem;
+      flex: none;
+      vertical-align: middle;
+    }
+
+    /* Barra Superior App-Shell */
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-block-end: 1.1rem;
+      border-block-end: 1px solid var(--border);
+      margin-block-end: 1.15rem;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      min-inline-size: 0;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      inline-size: 2.85rem;
+      block-size: 2.85rem;
+      border-radius: 0.8rem;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--brand);
+      flex: none;
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: clamp(1.18rem, 2vw, 1.5rem);
+      letter-spacing: -0.02em;
+      text-wrap: balance;
+    }
+
+    .title-group p {
+      margin: 0.15rem 0 0;
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* Todos los controles táctiles cumplen mínimo 44x44px (2.75rem) */
+    button, select {
+      font: inherit;
+      font-weight: 600;
+      font-size: 0.875rem;
+      min-block-size: 2.75rem;
+      padding: 0.5rem 0.9rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--text);
+      touch-action: manipulation;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      cursor: pointer;
+      transition: border-color 160ms ease, background-color 160ms ease, transform 120ms ease;
+    }
+
+    button:hover, select:hover {
+      border-color: var(--brand);
+    }
+
+    button:active {
+      transform: scale(0.985);
+    }
+
+    button.primary {
+      background-color: var(--brand);
+      border-color: var(--brand);
+      color: var(--on-brand);
+    }
+
+    button.primary:hover {
+      filter: brightness(1.06);
+    }
+
+    button.icon-btn {
+      min-inline-size: 2.75rem;
+      padding-inline: 0.65rem;
+    }
+
+    /* Badges semánticos con forma + icono + texto (no solo color) */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.38rem;
+      padding: 0.3rem 0.72rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .badge.ok { background: var(--ok-bg); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 35%, transparent); }
+    .badge.err { background: var(--err-bg); color: var(--err); border-color: color-mix(in srgb, var(--err) 35%, transparent); }
+
+    .pulse-dot {
+      inline-size: 0.55rem;
+      block-size: 0.55rem;
+      border-radius: 50%;
+      background: currentColor;
+      animation: pulse-opacity 2s ease-in-out infinite;
+    }
+
+    .pulse-dot.paused {
+      animation: none;
+      opacity: 0.55;
+    }
+
+    @keyframes pulse-opacity {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.85); }
+    }
+
+    /* Franja de Perfil Visual (Chips 44px) y Fuente/Simulador */
+    .context-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.9rem;
+      padding: 0.85rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin-block-end: 1.2rem;
+    }
+
+    .profile-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .profile-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-inline-end: 0.25rem;
+    }
+
+    .chip-btn {
+      min-block-size: 2.75rem;
+      padding: 0.45rem 0.85rem;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.84rem;
+    }
+
+    .chip-btn[aria-pressed="true"] {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: var(--on-brand);
+    }
+
+    .scenario-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .scenario-controls label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    /* HERO DE RESPUESTA EN 3 SEGUNDOS (Semáforo + Anillo SLA + Asistente Guiado) */
+    .hero-decision-grid {
+      display: grid;
+      grid-template-columns: minmax(260px, 320px) 1fr;
+      gap: 1.1rem;
+      margin-block-end: 1.35rem;
+    }
+
+    @media (width < 880px) {
+      .hero-decision-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.2rem 1.25rem;
+    }
+
+    .sla-ring-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 0.55rem;
+    }
+
+    .ring-wrap {
+      position: relative;
+      inline-size: 148px;
+      block-size: 148px;
+      display: grid;
+      place-items: center;
+    }
+
+    .ring-wrap svg {
+      inline-size: 100%;
+      block-size: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .ring-track {
+      fill: none;
+      stroke: var(--surface-alt);
+      stroke-width: 11;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: var(--ok);
+      stroke-width: 11;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 320ms ease, stroke 200ms ease;
+    }
+
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ring-pct {
+      font-family: var(--font-mono);
+      font-size: 1.32rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ring-caption {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .budget-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      font-size: 0.82rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .decision-card {
+      border-inline-start: 6px solid var(--ok);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.85rem;
+    }
+
+    .decision-card.level-warn { border-inline-start-color: var(--warn); }
+    .decision-card.level-err { border-inline-start-color: var(--err); }
+
+    .decision-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+    }
+
+    .decision-top h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      text-wrap: balance;
+    }
+
+    .decision-plain {
+      margin: 0.35rem 0 0;
+      font-size: 0.96rem;
+      color: var(--text);
+    }
+
+    .action-steps {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 0.6rem;
+    }
+
+    .action-steps li {
+      display: grid;
+      grid-template-columns: 1.75rem 1fr;
+      align-items: start;
+      gap: 0.65rem;
+      padding: 0.65rem 0.8rem;
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+      font-size: 0.9rem;
+    }
+
+    .step-num {
+      display: grid;
+      place-items: center;
+      inline-size: 1.65rem;
+      block-size: 1.65rem;
+      border-radius: 50%;
+      background: var(--brand);
+      color: var(--on-brand);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .decision-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      padding-block-start: 0.55rem;
+      border-block-start: 1px solid var(--border);
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+
+    /* NAVEGACIÓN POR PESTAÑAS (Progressive Disclosure + Opción Vista Completa) */
+    .view-nav-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      border-block-end: 1px solid var(--border);
+      margin-block-end: 1.35rem;
+    }
+
+    .tablist {
+      display: flex;
+      overflow-x: auto;
+      gap: 0.25rem;
+      scrollbar-width: thin;
+    }
+
+    [role="tab"] {
+      position: relative;
+      flex: none;
+      min-block-size: 2.85rem;
+      padding: 0.55rem 1.05rem;
+      border: none;
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    [role="tab"]:hover {
+      color: var(--text);
+      background: var(--surface-alt);
+    }
+
+    [role="tab"][aria-selected="true"] {
+      color: var(--brand);
+    }
+
+    [role="tab"][aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      border-block-end: 3px solid var(--brand);
+    }
+
+    .section-block {
+      margin-block-end: 1.6rem;
+    }
+
+    .section-block[hidden] {
+      display: none !important;
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      margin-block-end: 0.85rem;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 1.12rem;
+      scroll-margin-top: 1.5rem;
+      text-wrap: balance;
+    }
+
+    .section-head .sub {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    /* Botón de ayuda contextual (?) con Popover Nativo */
+    .help-trigger {
+      min-block-size: 2rem;
+      min-inline-size: 2rem;
+      padding: 0.2rem 0.45rem;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      background: var(--surface-alt);
+      color: var(--muted);
+    }
+
+    .glossary-popover {
+      max-inline-size: 360px;
+      padding: 1rem 1.1rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.28);
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+
+    .glossary-popover h3 {
+      margin: 0 0 0.35rem;
+      font-size: 0.96rem;
+      color: var(--brand);
+    }
+
+    .glossary-popover p {
+      margin: 0;
+      color: var(--text);
+    }
+
+    /* Grid de KPIs Amigables y Técnicos */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(245px, 1fr));
+      gap: 1rem;
+    }
+
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .kpi-label {
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: clamp(1.45rem, 2.2vw, 1.9rem);
+      font-weight: 700;
+      margin-block: 0.35rem 0.2rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-sub {
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-decision-hint {
+      margin-block-start: 0.6rem;
+      padding-block-start: 0.55rem;
+      border-block-start: 1px dashed var(--border);
+      font-size: 0.83rem;
+      font-weight: 500;
+    }
+
+    /* Tarjetas OKR */
+    .okr-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 1rem;
+      margin-block-end: 1.25rem;
+    }
+
+    .okr-id {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--brand);
+    }
+
+    .okr-title {
+      margin: 0.2rem 0 0;
+      font-size: 1rem;
+      font-weight: 700;
+      text-wrap: balance;
+    }
+
+    .kr-item {
+      margin-block-start: 0.8rem;
+      font-size: 0.85rem;
+    }
+
+    .kr-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-block-end: 0.3rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      block-size: 0.6rem;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      block-size: 100%;
+      background: var(--ok);
+      border-radius: 999px;
+      transition: inline-size 260ms ease;
+    }
+
+    .progress-fill.warn { background: var(--warn); }
+    .progress-fill.err  { background: var(--err); }
+
+    /* Bullet Charts con Línea Vertical de Meta SLA (99.500%) */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 1rem;
+    }
+
+    .bullet-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.9rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-block-end: 0.75rem;
+    }
+
+    .target-key {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .target-tick {
+      display: inline-block;
+      inline-size: 3px;
+      block-size: 0.9rem;
+      background: var(--text);
+    }
+
+    .chart-bars {
+      display: grid;
+      gap: 0.65rem;
+    }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 98px 1fr 94px;
+      align-items: center;
+      gap: 0.65rem;
+      font-size: 0.85rem;
+      font-variant-numeric: tabular-nums;
+      padding: 0.25rem 0.35rem;
+      border-radius: var(--radius-sm);
+    }
+
+    .bar-row:focus-visible {
+      background: var(--surface-alt);
+    }
+
+    .bullet-track {
+      position: relative;
+      block-size: 1rem;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .bullet-fill {
+      block-size: 100%;
+      background: var(--ok);
+      border-radius: 999px;
+      transition: inline-size 260ms ease;
+    }
+
+    .bullet-fill.degraded { background: var(--warn); }
+    .bullet-fill.critical { background: var(--err); }
+
+    /* Marcador de Meta 99.5% dentro de escala 98.0% -> 100.0% = 75% de posición */
+    .bullet-target-line {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 75%;
+      inline-size: 2.5px;
+      background: var(--text);
+      z-index: 2;
+    }
+
+    .bar-val {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      text-align: end;
+    }
+
+    /* Severidad Apilada */
+    .sev-stack {
+      display: flex;
+      block-size: 1.15rem;
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      margin-block: 0.65rem 0.85rem;
+    }
+
+    .sev-micro { background: var(--brand); }
+    .sev-breve { background: var(--warn); }
+    .sev-prol  { background: var(--err); }
+
+    .sev-legend {
+      display: grid;
+      gap: 0.5rem;
+      font-size: 0.86rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sev-legend-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.48rem 0.7rem;
+      border-radius: var(--radius-sm);
+      background: var(--surface-alt);
+    }
+
+    .dot {
+      display: inline-block;
+      inline-size: 0.68rem;
+      block-size: 0.68rem;
+      border-radius: 50%;
+      margin-inline-end: 0.45rem;
+    }
+
+    /* Filtros de Anomalías */
+    .filter-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-block-end: 0.85rem;
+    }
+
+    /* Tablas responsivas accesibles (@container) */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(440px, 72vh);
+      container-type: inline-size;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      margin-block-end: 1.4rem;
+    }
+
+    table {
+      inline-size: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.88rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    table.daily-table {
+      --label-2: "Uptime (%)";
+      --label-3: "Estado SLA";
+      --label-4: "Presupuesto SLA";
+      --label-5: "Total Cortes";
+      --label-6: "Micro / Breve / Prol.";
+      --label-7: "Sin Luz (s)";
+      --label-8: "Máx. Corte (s)";
+      --label-9: "Latidos OK";
+    }
+
+    table.events-table {
+      --ev-2: "Severidad / Tipo";
+      --ev-3: "Estado Red";
+      --ev-4: "Duración (s)";
+      --ev-5: "Qué hacer / Impacto";
+    }
+
+    caption {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: var(--surface-alt);
+    }
+
+    th, td {
+      padding: 0.72rem 0.9rem;
+      text-align: start;
+      border-block-end: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 1;
+      background: var(--surface);
+      font-family: var(--font-mono);
+      font-weight: 600;
+    }
+
+    tbody tr:hover td,
+    tbody tr:hover th {
+      background: var(--surface-alt);
+    }
+
+    .mono-num {
+      font-family: var(--font-mono);
+    }
+
+    @container (width < 720px) {
+      table, thead, tbody, tr, th, td {
+        display: block;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tr {
+        margin: 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        overflow: hidden;
+      }
+
+      tbody th {
+        position: sticky;
+        inset-block-start: 0;
+        background: var(--surface-alt);
+      }
+
+      td {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 1rem;
+        white-space: normal;
+      }
+
+      table.daily-table td:nth-child(2)::before { content: var(--label-2) ": "; font-weight: 600; color: var(--muted); }
+      table.daily-table td:nth-child(3)::before { content: var(--label-3) ": "; font-weight: 600; color: var(--muted); }
+      table.daily-table td:nth-child(4)::before { content: var(--label-4) ": "; font-weight: 600; color: var(--muted); }
+      table.daily-table td:nth-child(5)::before { content: var(--label-5) ": "; font-weight: 600; color: var(--muted); }
+      table.daily-table td:nth-child(6)::before { content: var(--label-6) ": "; font-weight: 600; color: var(--muted); }
+      table.daily-table td:nth-child(7)::before { content: var(--label-7) ": "; font-weight: 600; color: var(--muted); }
+      table.daily-table td:nth-child(8)::before { content: var(--label-8) ": "; font-weight: 600; color: var(--muted); }
+      table.daily-table td:nth-child(9)::before { content: var(--label-9) ": "; font-weight: 600; color: var(--muted); }
+
+      table.events-table td:nth-child(2)::before { content: var(--ev-2) ": "; font-weight: 600; color: var(--muted); }
+      table.events-table td:nth-child(3)::before { content: var(--ev-3) ": "; font-weight: 600; color: var(--muted); }
+      table.events-table td:nth-child(4)::before { content: var(--ev-4) ": "; font-weight: 600; color: var(--muted); }
+      table.events-table td:nth-child(5)::before { content: var(--ev-5) ": "; font-weight: 600; color: var(--muted); }
+    }
+
+    /* Modal Nativo <dialog> */
+    dialog {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      color: var(--text);
+      padding: 1.4rem;
+      max-inline-size: 510px;
+      inline-size: calc(100% - 2rem);
+    }
+
+    dialog:modal { overscroll-behavior: contain; }
+
+    dialog::backdrop {
+      background: rgba(8, 13, 26, 0.65);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    dialog h1 {
+      margin: 0 0 0.4rem;
+      font-size: 1.2rem;
+    }
+
+    dialog p.help {
+      margin: 0 0 1rem;
+      color: var(--muted);
+      font-size: 0.87rem;
+    }
+
+    .field {
+      display: grid;
+      gap: 0.35rem;
+      margin-block-end: 0.9rem;
+    }
+
+    .field label {
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .field input {
+      font: inherit;
+      font-size: 0.9rem;
+      min-block-size: 2.75rem;
+      padding: 0.55rem 0.8rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .dialog-actions {
+      display: flex;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      margin-block-start: 1.15rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Saltar al contenido principal</a>
+
+  <!-- Sprite SVG Inline (Lucide/Heroicons limpios, cero emojis) -->
+  <svg xmlns="http://www.w3.org/2000/svg" hidden aria-hidden="true">
+    <symbol id="ic-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>
+    </symbol>
+    <symbol id="ic-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
+      <path d="m9 12 2 2 4-4"/>
+    </symbol>
+    <symbol id="ic-snow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="2" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="22"/>
+      <path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/>
+    </symbol>
+    <symbol id="ic-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/>
+      <line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>
+    </symbol>
+    <symbol id="ic-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/>
+      <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+    </symbol>
+    <symbol id="ic-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>
+      <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>
+    </symbol>
+    <symbol id="ic-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>
+    </symbol>
+    <symbol id="ic-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/>
+      <path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+    </symbol>
+    <symbol id="ic-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19A9 3 0 0 0 21 19V5"/><path d="M3 12A9 3 0 0 0 21 12"/>
+    </symbol>
+    <symbol id="ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="20 6 9 17 4 12"/>
+    </symbol>
+    <symbol id="ic-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>
+    </symbol>
+  </svg>
+
+  <div class="app-shell">
+    <!-- BARRA SUPERIOR APP-SHELL -->
+    <header class="topbar">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="icon" style="inline-size:1.5rem;block-size:1.5rem;"><use href="#ic-bolt"/></svg>
+        </div>
+        <div class="title-group">
+          <h1>Monitor de Energía Edge 24/7</h1>
+          <p><span translate="no">Arduino UNO R4 WiFi + 4N35</span> · Centro de Decisiones (<span translate="no">America/Mexico_City</span>)</p>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <span id="mode-badge" class="badge warn">
+          <span id="live-pulse" class="pulse-dot"></span>
+          <span id="mode-badge-text">Cargando…</span>
+        </span>
+
+        <label for="poll-select" class="visually-hidden" hidden>Auto-actualización</label>
+        <select id="poll-select" aria-label="Frecuencia de actualización automática">
+          <option value="0">Auto: Pausado</option>
+          <option value="5000">Auto: Cada 5 s</option>
+          <option value="15000" selected>Auto: Cada 15 s</option>
+          <option value="60000">Auto: Cada 60 s</option>
+        </select>
+
+        <button type="button" id="btn-refresh" aria-label="Actualizar telemetría ahora">
+          <svg class="icon" aria-hidden="true"><use href="#ic-refresh"/></svg>
+          <span id="btn-refresh-text">Actualizar</span>
+        </button>
+
+        <button type="button" id="btn-export-csv">
+          <svg class="icon" aria-hidden="true"><use href="#ic-download"/></svg>
+          <span>Exportar CSV</span>
+        </button>
+
+        <button type="button" class="icon-btn" id="btn-theme" aria-label="Alternar tema claro u oscuro" title="Cambiar tema visual">
+          <svg class="icon" aria-hidden="true"><use href="#ic-sun"/></svg>
+        </button>
+
+        <button type="button" class="primary" id="btn-open-config">
+          <svg class="icon" aria-hidden="true"><use href="#ic-database"/></svg>
+          <span>Conexión</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- BARRA DE PERFIL EMPÁTICO (CHIPS VISUALES 44px) + SELECTOR DE ESCENARIO -->
+      <section class="context-bar" aria-label="Personalización según tu entorno">
+        <div class="profile-chips" role="group" aria-label="Selecciona qué estás protegiendo">
+          <span class="profile-label">¿Qué proteges?</span>
+          <button type="button" class="chip-btn" data-profile="frio" aria-pressed="false">
+            <svg class="icon" aria-hidden="true"><use href="#ic-snow"/></svg>
+            <span>Cadena de Frío / Farmacia</span>
+          </button>
+          <button type="button" class="chip-btn" data-profile="it" aria-pressed="true">
+            <svg class="icon" aria-hidden="true"><use href="#ic-server"/></svg>
+            <span>Homelab / Servidores IT</span>
+          </button>
+          <button type="button" class="chip-btn" data-profile="hogar" aria-pressed="false">
+            <svg class="icon" aria-hidden="true"><use href="#ic-home"/></svg>
+            <span>Hogar / Equipos Críticos</span>
+          </button>
+        </div>
+
+        <div class="scenario-controls">
+          <label for="source-select">Datos:</label>
+          <select id="source-select">
+            <option value="live">Supabase en Vivo (Tiempo Real)</option>
+            <option value="demo_estable">Demo: Operación Estable</option>
+            <option value="demo_micro">Demo: Microcortes Crónicos</option>
+            <option value="demo_apagon">Demo: Apagón Crítico (SLA Violado)</option>
+            <option value="demo_offline">Demo: Nodo Sin Señal (&gt;10 min)</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- NIVEL 1 (RESPUESTA EN 3 SEGUNDOS): ANILLO SLA + ASISTENTE DE DECISIÓN EN LENGUAJE CLARO -->
+      <section class="hero-decision-grid" aria-label="Estado general y guía rápida de decisión">
+        <article class="card sla-ring-card">
+          <span id="device-badge" class="badge ok">EN_LINEA</span>
+          <div class="ring-wrap" aria-hidden="true">
+            <svg viewBox="0 0 120 120">
+              <circle class="ring-track" cx="60" cy="60" r="50"></circle>
+              <circle id="sla-ring-circle" class="ring-progress" cx="60" cy="60" r="50" stroke-dasharray="314.16" stroke-dashoffset="0"></circle>
+            </svg>
+            <div class="ring-center">
+              <span id="hero-uptime-val" class="ring-pct">99.89%</span>
+              <span class="ring-caption">Continuidad 24h</span>
+            </div>
+          </div>
+          <div id="hero-budget-pill" class="budget-pill">
+            Margen hoy: 421 s libres de 432 s
+          </div>
+          <div id="last-report-text" style="font-size:0.8rem;color:var(--muted);">
+            Último reporte: verificando…
+          </div>
+        </article>
+
+        <article id="decision-panel" class="card decision-card" aria-live="polite">
+          <div>
+            <div class="decision-top">
+              <h2 id="decision-title">Qué está pasando y qué hacer ahora</h2>
+              <span id="decision-badge" class="badge ok">OPERACIÓN ÓPTIMA</span>
+            </div>
+            <p id="decision-summary" class="decision-plain"></p>
+          </div>
+
+          <ol id="decision-list" class="action-steps"></ol>
+
+          <div class="decision-footer">
+            <span id="sync-msg">Aislamiento óptico activo: 5000 Vrms · Detección ISR &lt; 1 ms</span>
+            <span id="profile-active-hint" style="font-weight:600;">Recomendaciones adaptadas a Servidores IT</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- NAVEGACIÓN POR PESTAÑAS (PROGRESSIVE DISCLOSURE) -->
+      <div class="view-nav-bar">
+        <div class="tablist" role="tablist" aria-label="Secciones de análisis del monitor">
+          <button type="button" role="tab" id="tab-resumen" data-view="resumen" aria-selected="true">
+            Resumen Operativo
+          </button>
+          <button type="button" role="tab" id="tab-okrs" data-view="okrs" aria-selected="false" tabindex="-1">
+            OKRs y Confiabilidad
+          </button>
+          <button type="button" role="tab" id="tab-bitacora" data-view="bitacora" aria-selected="false" tabindex="-1">
+            Bitácora y Auditoría SLA
+          </button>
+          <button type="button" role="tab" id="tab-todo" data-view="todo" aria-selected="false" tabindex="-1">
+            Vista Completa (Evaluación)
+          </button>
+        </div>
+      </div>
+
+      <!-- SECCIÓN A: RESUMEN OPERATIVO (KPIs amigables + Tendencia Bullet Chart) -->
+      <section id="sec-resumen" class="section-block" aria-labelledby="kpi-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="kpi-heading">Indicadores Clave para Toma de Decisiones</h2>
+            <span class="sub">Pulsa <strong>?</strong> en cada métrica para ver su explicación práctica sin tecnicismos</span>
+          </div>
+        </div>
+
+        <div class="kpi-grid" style="margin-block-end: 1.35rem;">
+          <article class="card">
+            <div class="kpi-top">
+              <span class="kpi-label">Continuidad Eléctrica (Uptime)</span>
+              <button type="button" class="help-trigger" popovertarget="pop-uptime" aria-label="Qué significa Uptime">?</button>
+            </div>
+            <div class="kpi-value" id="kpi-uptime">—</div>
+            <div class="kpi-sub" id="kpi-uptime-avg">Promedio del periodo: —</div>
+            <div class="kpi-decision-hint" id="hint-uptime">Meta de calidad: &ge; 99.500% del día con energía.</div>
+          </article>
+
+          <article class="card">
+            <div class="kpi-top">
+              <span class="kpi-label">Colchón SLA Hoy (Error Budget)</span>
+              <button type="button" class="help-trigger" popovertarget="pop-budget" aria-label="Qué es el Error Budget SLA">?</button>
+            </div>
+            <div class="kpi-value" id="kpi-budget">—</div>
+            <div class="kpi-sub" id="kpi-budget-sub">Máximo permitido: 432 s/día (7.2 min)</div>
+            <div class="kpi-decision-hint" id="hint-budget">Tiempo restante hoy antes de incumplir tu meta.</div>
+          </article>
+
+          <article class="card">
+            <div class="kpi-top">
+              <span class="kpi-label">Tiempo Entre Fallas (MTBF)</span>
+              <button type="button" class="help-trigger" popovertarget="pop-mtbf" aria-label="Qué significa MTBF">?</button>
+            </div>
+            <div class="kpi-value" id="kpi-mtbf">—</div>
+            <div class="kpi-sub" id="kpi-cortes-total">Frecuencia en el periodo</div>
+            <div class="kpi-decision-hint" id="hint-mtbf">Mide cada cuántas horas ocurre un corte.</div>
+          </article>
+
+          <article class="card">
+            <div class="kpi-top">
+              <span class="kpi-label">Duración Media (MTTR) y Pico</span>
+              <button type="button" class="help-trigger" popovertarget="pop-mttr" aria-label="Qué significa MTTR y Corte Máximo">?</button>
+            </div>
+            <div class="kpi-value" id="kpi-mttr">—</div>
+            <div class="kpi-sub" id="kpi-max-cut">Corte más largo: —</div>
+            <div class="kpi-decision-hint" id="hint-mttr">Te dice cuántos minutos debe durar tu batería UPS.</div>
+          </article>
+
+          <article class="card">
+            <div class="kpi-top">
+              <span class="kpi-label">Inestabilidad Últimas 24h</span>
+            </div>
+            <div class="kpi-value" id="kpi-cortes-24h">—</div>
+            <div class="kpi-sub" id="kpi-last-event">Último evento: —</div>
+            <div class="kpi-decision-hint" id="hint-instability">Evalúa si necesitas regulador o retardo de motor.</div>
+          </article>
+
+          <article class="card">
+            <div class="kpi-top">
+              <span class="kpi-label">Salud del Sensor y Red Wi-Fi</span>
+            </div>
+            <div class="kpi-value" id="kpi-health">—</div>
+            <div class="kpi-sub" id="kpi-health-sub">Latidos recibidos hoy: —</div>
+            <div class="kpi-decision-hint" id="hint-health">Indica si conviene poner Mini-UPS al módem.</div>
+          </article>
+        </div>
+
+        <!-- Gráficas Bullet Chart con marcador de meta 99.5% + Severidad -->
+        <div class="two-col">
+          <article class="card">
+            <div class="section-head">
+              <h2>Desempeño Diario vs. Meta SLA (99.500%)</h2>
+            </div>
+            <div class="bullet-legend">
+              <span class="target-key"><span class="target-tick"></span> Marca vertical = Meta SLA 99.5%</span>
+              <span>Escala de zoom: 98.0% – 100.0%</span>
+            </div>
+            <div id="uptime-bars" class="chart-bars"></div>
+          </article>
+
+          <article class="card">
+            <div class="section-head">
+              <h2>Radiografía de Cortes por Gravedad</h2>
+              <span id="sev-total-label" class="sub">Acumulado del periodo</span>
+            </div>
+            <div class="sev-stack" aria-label="Proporción de microcortes, cortes breves y apagones prolongados">
+              <div id="bar-sev-micro" class="sev-micro" style="inline-size: 34%"></div>
+              <div id="bar-sev-breve" class="sev-breve" style="inline-size: 33%"></div>
+              <div id="bar-sev-prol" class="sev-prol" style="inline-size: 33%"></div>
+            </div>
+            <div class="sev-legend">
+              <div class="sev-legend-item">
+                <span><span class="dot sev-micro"></span>Microcortes (parpadeos rápidos &le; 5 s)</span>
+                <strong id="leg-micro" class="mono-num">0 (0%)</strong>
+              </div>
+              <div class="sev-legend-item">
+                <span><span class="dot sev-breve"></span>Cortes Breves (apagan PCs/routers sin UPS)</span>
+                <strong id="leg-breve" class="mono-num">0 (0%)</strong>
+              </div>
+              <div class="sev-legend-item">
+                <span><span class="dot sev-prol"></span>Apagones Prolongados (riesgo térmico/batería)</span>
+                <strong id="leg-prol" class="mono-num">0 (0%)</strong>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- SECCIÓN B: OKRs ESTRATÉGICOS -->
+      <section id="sec-okrs" class="section-block" hidden aria-labelledby="okr-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="okr-heading">Cumplimiento de OKRs de Ingeniería (Objectives &amp; Key Results)</h2>
+            <span class="sub">Verificación en tiempo real de los 3 objetivos estratégicos definidos en README.md</span>
+          </div>
+          <button type="button" class="help-trigger" popovertarget="pop-okr" aria-label="Cómo leer los OKRs">?</button>
+        </div>
+
+        <div class="okr-grid">
+          <article class="card">
+            <div class="kpi-top">
+              <div>
+                <div class="okr-id">OKR 1 · Tiempo Real y Seguridad</div>
+                <h3 class="okr-title">Detección física &lt; 1 s con aislamiento 5000 Vrms</h3>
+              </div>
+              <span id="okr1-badge" class="badge ok">CUMPLIDO</span>
+            </div>
+            <div class="kr-item">
+              <div class="kr-row">
+                <span>KR1.1 · Respuesta ISR D2 (&lt; 1 ms) y descarga rápida</span>
+                <strong id="kr1-1-val" class="mono-num">100%</strong>
+              </div>
+              <div class="progress-track"><div id="kr1-1-bar" class="progress-fill" style="inline-size: 100%"></div></div>
+            </div>
+            <div class="kr-item">
+              <div class="kr-row">
+                <span>KR1.2 · Clasificación exacta al centésimo de segundo</span>
+                <strong id="kr1-2-val" class="mono-num">100%</strong>
+              </div>
+              <div class="progress-track"><div id="kr1-2-bar" class="progress-fill" style="inline-size: 100%"></div></div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="kpi-top">
+              <div>
+                <div class="okr-id">OKR 2 · Resiliencia Offline</div>
+                <h3 class="okr-title">Cero pérdida de eventos cuando cae el módem Wi-Fi</h3>
+              </div>
+              <span id="okr2-badge" class="badge ok">EN META</span>
+            </div>
+            <div class="kr-item">
+              <div class="kr-row">
+                <span>KR2.1 · Vigencia de señal (&le; 10 min watchdog pg_cron)</span>
+                <strong id="kr2-1-val" class="mono-num">OK</strong>
+              </div>
+              <div class="progress-track"><div id="kr2-1-bar" class="progress-fill" style="inline-size: 100%"></div></div>
+            </div>
+            <div class="kr-item">
+              <div class="kr-row">
+                <span>KR2.2 · Sincronización de cola circular RAM (100 slots)</span>
+                <strong id="kr2-2-val" class="mono-num">100%</strong>
+              </div>
+              <div class="progress-track"><div id="kr2-2-bar" class="progress-fill" style="inline-size: 100%"></div></div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="kpi-top">
+              <div>
+                <div class="okr-id">OKR 3 · Continuidad SLA 24/7</div>
+                <h3 class="okr-title">Disponibilidad eléctrica auditada &ge; 99.500%</h3>
+              </div>
+              <span id="okr3-badge" class="badge ok">SLA OK</span>
+            </div>
+            <div class="kr-item">
+              <div class="kr-row">
+                <span>KR3.1 · Uptime últimas 24h frente a meta 99.500%</span>
+                <strong id="kr3-1-val" class="mono-num">99.892%</strong>
+              </div>
+              <div class="progress-track"><div id="kr3-1-bar" class="progress-fill" style="inline-size: 100%"></div></div>
+            </div>
+            <div class="kr-item">
+              <div class="kr-row">
+                <span>KR3.2 · Presupuesto diario disponible (base 432 s)</span>
+                <strong id="kr3-2-val" class="mono-num">78% libre</strong>
+              </div>
+              <div class="progress-track"><div id="kr3-2-bar" class="progress-fill" style="inline-size: 78%"></div></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- SECCIÓN C: BITÁCORA Y AUDITORÍA CON FILTROS RÁPIDOS -->
+      <section id="sec-bitacora" class="section-block" hidden aria-labelledby="audit-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="audit-heading">Últimas Anomalías Eléctricas y Acciones Sugeridas</h2>
+            <span class="sub">Filtra por tipo de corte para aislar microcortes o apagones largos</span>
+          </div>
+        </div>
+
+        <div class="filter-chips" role="group" aria-label="Filtrar eventos por severidad">
+          <button type="button" class="chip-btn ev-filter" data-filter="ALL" aria-pressed="true">Todos los Cortes</button>
+          <button type="button" class="chip-btn ev-filter" data-filter="MICROCORTE" aria-pressed="false">Microcortes</button>
+          <button type="button" class="chip-btn ev-filter" data-filter="CORTE_BREVE" aria-pressed="false">Cortes Breves</button>
+          <button type="button" class="chip-btn ev-filter" data-filter="APAGON_PROLONGADO" aria-pressed="false">Apagones Prolongados</button>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="events-table-caption" class="table-wrapper">
+          <table class="events-table">
+            <caption id="events-table-caption">Cronología reciente de cortes eléctricos detectados</caption>
+            <thead>
+              <tr>
+                <th scope="col">Fecha y Hora (CDMX)</th>
+                <th scope="col">Severidad / Tipo</th>
+                <th scope="col">Estado Red</th>
+                <th scope="col">Duración (s)</th>
+                <th scope="col">Impacto y Acción para tu Perfil</th>
+              </tr>
+            </thead>
+            <tbody id="events-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="section-head">
+          <div>
+            <h2>Historial Diario de Cumplimiento SLA</h2>
+            <span class="sub">Base de cálculo: 86,400 segundos por día en zona <code>America/Mexico_City</code></span>
+          </div>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="daily-table-caption" class="table-wrapper">
+          <table class="daily-table">
+            <caption id="daily-table-caption">Resumen diario de continuidad eléctrica, estado SLA y cortes por severidad</caption>
+            <thead>
+              <tr>
+                <th scope="col">Fecha (CDMX)</th>
+                <th scope="col">Uptime (%)</th>
+                <th scope="col">Estado SLA</th>
+                <th scope="col">Uso Colchón SLA</th>
+                <th scope="col">Total Cortes</th>
+                <th scope="col">Micro / Breve / Prol.</th>
+                <th scope="col">Sin Luz (s)</th>
+                <th scope="col">Máx. Corte (s)</th>
+                <th scope="col">Latidos OK</th>
+              </tr>
+            </thead>
+            <tbody id="daily-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- POPOVERS NATIVOS DE AYUDA CONTEXTUAL (LENGUAJE AMIGABLE) -->
+  <div id="pop-uptime" popover class="glossary-popover">
+    <h3>¿Qué es la Continuidad Eléctrica (Uptime)?</h3>
+    <p>Es el porcentaje exacto del día (86,400 segundos) en que sí tuviste luz. Nuestra meta de calidad es <strong>99.500% o más</strong>. Si baja de ese número, tienes evidencia objetiva para reclamar o instalar respaldo.</p>
+  </div>
+
+  <div id="pop-budget" popover class="glossary-popover">
+    <h3>¿Qué es el Colchón SLA (Error Budget)?</h3>
+    <p>Piénsalo como una batería diaria de tolerancia: para cumplir el 99.5% de calidad, la luz solo puede fallar un máximo de <strong>432 segundos al día (7.2 minutos)</strong>. Si llega a 0 s, el SLA del día se rompió.</p>
+  </div>
+
+  <div id="pop-mtbf" popover class="glossary-popover">
+    <h3>¿Qué es el Tiempo Entre Fallas (MTBF)?</h3>
+    <p>Indica cada cuántas horas, en promedio, sufres una interrupción. Un número pequeño (por ejemplo, menos de 8 horas) revela falsos contactos, sobrecarga en tu línea o transformador inestable.</p>
+  </div>
+
+  <div id="pop-mttr" popover class="glossary-popover">
+    <h3>¿Para qué sirve Duración Media (MTTR) y Corte Máximo?</h3>
+    <p>Te dice cuánto tardan en regresar la luz. Si tu <strong>Corte Máximo</strong> fue de 6 minutos (360 s), comprar un No-Break/UPS de 5 minutos no te salvará: necesitas al menos 9–10 minutos de batería.</p>
+  </div>
+
+  <div id="pop-okr" popover class="glossary-popover">
+    <h3>¿Cómo me ayudan estos 3 OKRs?</h3>
+    <p>Verifican que las tres capas del proyecto cumplan su promesa: <strong>OKR 1</strong> (el hardware detecta rápido y aislado), <strong>OKR 2</strong> (no se pierden datos aunque caiga el Wi-Fi) y <strong>OKR 3</strong> (sabes si la red eléctrica cumple el estándar).</p>
+  </div>
+
+  <!-- DIÁLOGO MODAL NATIVO PARA CONEXIÓN SUPABASE -->
+  <dialog id="config-dialog" closedby="any" aria-labelledby="config-dialog-title">
+    <h1 id="config-dialog-title">Fuente de Datos Supabase</h1>
+    <p class="help">
+      Las credenciales se guardan únicamente en tu navegador (<code>localStorage</code>) o se cargan desde <code>supabase_config.local.js</code> (excluido en <code>.gitignore</code>). Ningún secreto se expone en GitHub.
+    </p>
+    <form id="config-form" method="dialog">
+      <div class="field">
+        <label for="supa-url">URL del Proyecto Supabase</label>
+        <input id="supa-url" name="supaUrl" type="url" placeholder="https://tu-proyecto.supabase.co…" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="supa-key">Publishable / Anon Key (Solo lectura RLS)</label>
+        <input id="supa-key" name="supaKey" type="password" placeholder="eyJhbGciOi…" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="btn-clear-creds">Borrar Guardadas</button>
+        <button type="submit" value="cancel">Cancelar</button>
+        <button type="submit" value="save" class="primary">Guardar Conexión</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const STORAGE_URL_KEY = "iot_edge_supabase_url";
+    const STORAGE_ANON_KEY = "iot_edge_supabase_anon_key";
+    const STORAGE_PROFILE_KEY = "iot_edge_decision_profile";
+    const STORAGE_SCHEME_KEY = "iot_edge_color_scheme";
+    const SLA_TARGET_PCT = 99.5;
+    const SLA_BUDGET_DAILY_SEC = 432.0;
+
+    const PERFIL_LABELS = {
+      frio: "Cadena de Frío / Farmacia",
+      it: "Homelab / Servidores IT",
+      hogar: "Hogar / Equipos Críticos"
+    };
+
+    const ESCENARIOS_DEMO = {
+      demo_estable: {
+        kpi: {
+          ultimo_reporte_local: "2026-12-08T16:10:12",
+          ultimo_evento: "MUESTREO_OK",
+          ultimo_estado_red: "RED_ESTABLE",
+          segundos_desde_ultimo_reporte: 18,
+          estado_dispositivo: "EN_LINEA",
+          cortes_24h: 1,
+          duracion_promedio_24h_seg: 2.40,
+          uptime_24h_pct: 99.997
+        },
+        diario: [
+          { fecha: "2026-12-08", uptime_diario_pct: 99.997, total_cortes: 1, microcortes: 1, cortes_breves: 0, apagones_prolongados: 0, tiempo_sin_luz_seg: 2.40, duracion_promedio_seg: 2.40, duracion_max_seg: 2.40, latidos_ok: 194 },
+          { fecha: "2026-12-07", uptime_diario_pct: 100.000, total_cortes: 0, microcortes: 0, cortes_breves: 0, apagones_prolongados: 0, tiempo_sin_luz_seg: 0.00, duracion_promedio_seg: 0.00, duracion_max_seg: 0.00, latidos_ok: 288 },
+          { fecha: "2026-12-06", uptime_diario_pct: 99.988, total_cortes: 1, microcortes: 0, cortes_breves: 1, apagones_prolongados: 0, tiempo_sin_luz_seg: 10.20, duracion_promedio_seg: 10.20, duracion_max_seg: 10.20, latidos_ok: 288 },
+          { fecha: "2026-12-05", uptime_diario_pct: 100.000, total_cortes: 0, microcortes: 0, cortes_breves: 0, apagones_prolongados: 0, tiempo_sin_luz_seg: 0.00, duracion_promedio_seg: 0.00, duracion_max_seg: 0.00, latidos_ok: 288 }
+        ],
+        eventos: [
+          { created_at: "2026-12-08T18:10:05Z", tipo_evento: "MICROCORTE", estado_red: "RED_ESTABLE", duracion_seg: 2.40 },
+          { created_at: "2026-12-06T23:14:30Z", tipo_evento: "CORTE_BREVE", estado_red: "RED_ESTABLE", duracion_seg: 10.20 }
+        ]
+      },
+      demo_micro: {
+        kpi: {
+          ultimo_reporte_local: "2026-12-08T16:12:00",
+          ultimo_evento: "MICROCORTE",
+          ultimo_estado_red: "RED_ESTABLE",
+          segundos_desde_ultimo_reporte: 28,
+          estado_dispositivo: "EN_LINEA",
+          cortes_24h: 19,
+          duracion_promedio_24h_seg: 2.85,
+          uptime_24h_pct: 99.937
+        },
+        diario: [
+          { fecha: "2026-12-08", uptime_diario_pct: 99.937, total_cortes: 19, microcortes: 16, cortes_breves: 3, apagones_prolongados: 0, tiempo_sin_luz_seg: 54.15, duracion_promedio_seg: 2.85, duracion_max_seg: 8.40, latidos_ok: 192 },
+          { fecha: "2026-12-07", uptime_diario_pct: 99.890, total_cortes: 24, microcortes: 20, cortes_breves: 4, apagones_prolongados: 0, tiempo_sin_luz_seg: 95.04, duracion_promedio_seg: 3.96, duracion_max_seg: 12.10, latidos_ok: 285 },
+          { fecha: "2026-12-06", uptime_diario_pct: 99.950, total_cortes: 11, microcortes: 10, cortes_breves: 1, apagones_prolongados: 0, tiempo_sin_luz_seg: 43.20, duracion_promedio_seg: 3.93, duracion_max_seg: 7.50, latidos_ok: 288 }
+        ],
+        eventos: [
+          { created_at: "2026-12-08T21:51:10Z", tipo_evento: "MICROCORTE", estado_red: "RED_ESTABLE", duracion_seg: 1.95 },
+          { created_at: "2026-12-08T20:40:22Z", tipo_evento: "MICROCORTE", estado_red: "RED_ESTABLE", duracion_seg: 2.30 },
+          { created_at: "2026-12-08T19:12:48Z", tipo_evento: "CORTE_BREVE", estado_red: "RED_ESTABLE", duracion_seg: 8.40 },
+          { created_at: "2026-12-08T17:05:11Z", tipo_evento: "MICROCORTE", estado_red: "RED_ESTABLE", duracion_seg: 1.40 }
+        ]
+      },
+      demo_apagon: {
+        kpi: {
+          ultimo_reporte_local: "2026-12-08T16:08:10",
+          ultimo_evento: "APAGON_PROLONGADO",
+          ultimo_estado_red: "RED_ESTABLE",
+          segundos_desde_ultimo_reporte: 74,
+          estado_dispositivo: "EN_LINEA",
+          cortes_24h: 4,
+          duracion_promedio_24h_seg: 245.50,
+          uptime_24h_pct: 98.863
+        },
+        diario: [
+          { fecha: "2026-12-08", uptime_diario_pct: 98.863, total_cortes: 4, microcortes: 1, cortes_breves: 1, apagones_prolongados: 2, tiempo_sin_luz_seg: 982.00, duracion_promedio_seg: 245.50, duracion_max_seg: 640.00, latidos_ok: 179 },
+          { fecha: "2026-12-07", uptime_diario_pct: 99.410, total_cortes: 3, microcortes: 1, cortes_breves: 1, apagones_prolongados: 1, tiempo_sin_luz_seg: 509.76, duracion_promedio_seg: 169.92, duracion_max_seg: 482.10, latidos_ok: 278 },
+          { fecha: "2026-12-06", uptime_diario_pct: 99.980, total_cortes: 1, microcortes: 0, cortes_breves: 1, apagones_prolongados: 0, tiempo_sin_luz_seg: 17.28, duracion_promedio_seg: 17.28, duracion_max_seg: 17.28, latidos_ok: 288 }
+        ],
+        eventos: [
+          { created_at: "2026-12-08T21:30:00Z", tipo_evento: "APAGON_PROLONGADO", estado_red: "RED_ESTABLE", duracion_seg: 640.00 },
+          { created_at: "2026-12-08T16:15:10Z", tipo_evento: "APAGON_PROLONGADO", estado_red: "RED_ESTABLE", duracion_seg: 325.00 },
+          { created_at: "2026-12-08T13:02:44Z", tipo_evento: "CORTE_BREVE", estado_red: "RED_ESTABLE", duracion_seg: 14.50 }
+        ]
+      },
+      demo_offline: {
+        kpi: {
+          ultimo_reporte_local: "2026-12-08T02:26:39",
+          ultimo_evento: "MUESTREO_OK",
+          ultimo_estado_red: "RED_ESTABLE",
+          segundos_desde_ultimo_reporte: 48544,
+          estado_dispositivo: "SIN_SENAL",
+          cortes_24h: 34,
+          duracion_promedio_24h_seg: 5.94,
+          uptime_24h_pct: 99.766
+        },
+        diario: [
+          { fecha: "2026-12-08", uptime_diario_pct: 99.987, total_cortes: 3, microcortes: 1, cortes_breves: 2, apagones_prolongados: 0, tiempo_sin_luz_seg: 11.02, duracion_promedio_seg: 3.67, duracion_max_seg: 5.38, latidos_ok: 504 },
+          { fecha: "2026-12-07", uptime_diario_pct: 99.779, total_cortes: 31, microcortes: 15, cortes_breves: 13, apagones_prolongados: 3, tiempo_sin_luz_seg: 191.07, duracion_promedio_seg: 6.16, duracion_max_seg: 56.63, latidos_ok: 4364 },
+          { fecha: "2026-12-06", uptime_diario_pct: 99.517, total_cortes: 4, microcortes: 2, cortes_breves: 0, apagones_prolongados: 2, tiempo_sin_luz_seg: 417.36, duracion_promedio_seg: 104.34, duracion_max_seg: 386.12, latidos_ok: 450 }
+        ],
+        eventos: [
+          { created_at: "2026-12-08T08:25:38Z", tipo_evento: "CORTE_BREVE", estado_red: "RESTAURADA", duracion_seg: 5.15 },
+          { created_at: "2026-12-08T08:25:07Z", tipo_evento: "CORTE_BREVE", estado_red: "RESTAURADA", duracion_seg: 5.38 }
+        ]
+      }
+    };
+
+    let perfilActual = "it";
+    let vistaActual = "resumen";
+    let filtroEventoActual = "ALL";
+    let pollTimerId = null;
+    let liveTickerId = null;
+    let ultimoSyncEpochMs = 0;
+    let baseSegundosSinReporte = 0;
+    let estadoActual = { kpi: null, diario: [], eventos: [], esLive: false, origen: "" };
+
+    const dialog = document.getElementById("config-dialog");
+    const urlInput = document.getElementById("supa-url");
+    const keyInput = document.getElementById("supa-key");
+    const sourceSelect = document.getElementById("source-select");
+    const pollSelect = document.getElementById("poll-select");
+
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      const isOutside = (e, dlg) => {
+        const r = dlg.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      dialog.addEventListener("pointerdown", (e) => { pressedOutside = isOutside(e, dialog); });
+      dialog.addEventListener("pointerup", (e) => { if (pressedOutside && isOutside(e, dialog)) dialog.close(); });
+    }
+
+    // Sincronización de estado inicial desde URL (?vista=...&perfil=...) y localStorage
+    function inicializarEstadoUI() {
+      const params = new URLSearchParams(window.location.search);
+      const pUrl = params.get("perfil");
+      const vUrl = params.get("vista");
+      const savedP = localStorage.getItem(STORAGE_PROFILE_KEY);
+
+      if (pUrl && PERFIL_LABELS[pUrl]) perfilActual = pUrl;
+      else if (savedP && PERFIL_LABELS[savedP]) perfilActual = savedP;
+
+      if (vUrl && ["resumen", "okrs", "bitacora", "todo"].includes(vUrl)) {
+        vistaActual = vUrl;
+      }
+
+      actualizarChipsPerfil();
+      aplicarVista(vistaActual, false);
+    }
+
+    function sincronizarURL() {
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.set("vista", vistaActual);
+        url.searchParams.set("perfil", perfilActual);
+        window.history.replaceState({}, "", url);
+      } catch {}
+    }
+
+    function actualizarChipsPerfil() {
+      for (const btn of document.querySelectorAll(".chip-btn[data-profile]")) {
+        const activo = btn.dataset.profile === perfilActual;
+        btn.setAttribute("aria-pressed", String(activo));
+      }
+      document.getElementById("profile-active-hint").textContent =
+        `Recomendaciones adaptadas a: ${PERFIL_LABELS[perfilActual]}`;
+    }
+
+    // Cambio de Perfil con Chips Táctiles
+    for (const btn of document.querySelectorAll(".chip-btn[data-profile]")) {
+      btn.addEventListener("click", () => {
+        perfilActual = btn.dataset.profile;
+        localStorage.setItem(STORAGE_PROFILE_KEY, perfilActual);
+        actualizarChipsPerfil();
+        sincronizarURL();
+        if (estadoActual.kpi) {
+          renderizarTodo(estadoActual.kpi, estadoActual.diario, estadoActual.eventos, estadoActual.esLive, estadoActual.origen);
+        }
+      });
+    }
+
+    // Navegación por Pestañas (Teclado Flechas + Revelación Progresiva)
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+    function aplicarVista(nuevaVista, actualizarUrl = true) {
+      vistaActual = nuevaVista;
+      for (const t of tabs) {
+        const sel = t.dataset.view === nuevaVista;
+        t.setAttribute("aria-selected", String(sel));
+        t.tabIndex = sel ? 0 : -1;
+      }
+
+      const mostrarTodo = nuevaVista === "todo";
+      document.getElementById("sec-resumen").hidden  = !(mostrarTodo || nuevaVista === "resumen");
+      document.getElementById("sec-okrs").hidden     = !(mostrarTodo || nuevaVista === "okrs");
+      document.getElementById("sec-bitacora").hidden = !(mostrarTodo || nuevaVista === "bitacora");
+
+      if (actualizarUrl) sincronizarURL();
+    }
+
+    for (const tab of tabs) {
+      tab.addEventListener("click", () => aplicarVista(tab.dataset.view));
+      tab.addEventListener("keydown", (e) => {
+        const idx = tabs.indexOf(tab);
+        let nextIdx = -1;
+        if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+        else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+        else if (e.key === "Home") nextIdx = 0;
+        else if (e.key === "End") nextIdx = tabs.length - 1;
+
+        if (nextIdx >= 0) {
+          e.preventDefault();
+          tabs[nextIdx].focus();
+          aplicarVista(tabs[nextIdx].dataset.view);
+        }
+      });
+    }
+
+    // Filtros de Severidad en Bitácora
+    for (const fBtn of document.querySelectorAll(".ev-filter")) {
+      fBtn.addEventListener("click", () => {
+        filtroEventoActual = fBtn.dataset.filter;
+        for (const b of document.querySelectorAll(".ev-filter")) {
+          b.setAttribute("aria-pressed", String(b === fBtn));
+        }
+        renderizarTablaEventos(estadoActual.eventos);
+      });
+    }
+
+    // Toggle de Tema Claro / Oscuro respetando preferencia del sistema
+    document.getElementById("btn-theme").addEventListener("click", () => {
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      const sysDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const stored = localStorage.getItem(STORAGE_SCHEME_KEY);
+      const currentRenderedDark = stored ? stored === "dark" : sysDark;
+      const target = currentRenderedDark ? "light" : "dark";
+
+      if ((target === "dark") === sysDark) {
+        localStorage.removeItem(STORAGE_SCHEME_KEY);
+        meta.content = "light dark";
+      } else {
+        localStorage.setItem(STORAGE_SCHEME_KEY, target);
+        meta.content = target;
+      }
+    });
+
+    // Control de Auto-Actualización con Pausa Accesible
+    function configurarPolling() {
+      if (pollTimerId) {
+        clearInterval(pollTimerId);
+        pollTimerId = null;
+      }
+      const ms = Number(pollSelect.value);
+      const pulse = document.getElementById("live-pulse");
+      if (ms > 0) {
+        pulse.classList.remove("paused");
+        pollTimerId = setInterval(() => cargarDatos(true), ms);
+      } else {
+        pulse.classList.add("paused");
+      }
+    }
+
+    pollSelect.addEventListener("change", configurarPolling);
+    sourceSelect.addEventListener("change", () => cargarDatos());
+    document.getElementById("btn-refresh").addEventListener("click", () => cargarDatos());
+
+    function obtenerCredenciales() {
+      const lsUrl = localStorage.getItem(STORAGE_URL_KEY);
+      const lsKey = localStorage.getItem(STORAGE_ANON_KEY);
+      if (lsUrl && lsKey) return { url: lsUrl, key: lsKey, origen: "Navegador" };
+
+      const cfg = window.EDGE_MONITOR_CONFIG;
+      if (
+        cfg &&
+        cfg.SUPABASE_URL &&
+        cfg.SUPABASE_ANON_KEY &&
+        !cfg.SUPABASE_URL.includes("tu-proyecto") &&
+        !cfg.SUPABASE_ANON_KEY.includes("TU_SUPABASE")
+      ) {
+        return {
+          url: cfg.SUPABASE_URL.replace(/\/+$/, ""),
+          key: cfg.SUPABASE_ANON_KEY.trim(),
+          origen: "Config Local"
+        };
+      }
+      return null;
+    }
+
+    document.getElementById("btn-open-config").addEventListener("click", () => {
+      const creds = obtenerCredenciales();
+      urlInput.value = creds ? creds.url : "";
+      keyInput.value = creds ? creds.key : "";
+      dialog.showModal();
+    });
+
+    document.getElementById("btn-clear-creds").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_URL_KEY);
+      localStorage.removeItem(STORAGE_ANON_KEY);
+      urlInput.value = "";
+      keyInput.value = "";
+      dialog.close("cleared");
+      cargarDatos();
+    });
+
+    dialog.addEventListener("close", () => {
+      const action = dialog.returnValue;
+      dialog.returnValue = "";
+      if (action === "save") {
+        const cleanUrl = urlInput.value.trim().replace(/\/+$/, "");
+        const cleanKey = keyInput.value.trim();
+        if (cleanUrl && cleanKey) {
+          localStorage.setItem(STORAGE_URL_KEY, cleanUrl);
+          localStorage.setItem(STORAGE_ANON_KEY, cleanKey);
+          sourceSelect.value = "live";
+          cargarDatos();
+        }
+      }
+    });
+
+    const numFmt2 = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const numFmt3 = new Intl.NumberFormat("es-MX", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+
+    function formatearSegundosHumanos(seg) {
+      const s = Math.max(0, Math.round(Number(seg || 0)));
+      if (s < 60) return `${s} s`;
+      if (s < 3600) return `${Math.floor(s / 60)} min ${s % 60} s`;
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      return `${h} h ${m} min`;
+    }
+
+    function formatearFechaCDMX(isoStr) {
+      if (!isoStr) return "—";
+      try {
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return String(isoStr).replace("T", " ").slice(0, 19);
+        return new Intl.DateTimeFormat("es-MX", {
+          timeZone: "America/Mexico_City",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false
+        }).format(d);
+      } catch {
+        return String(isoStr).replace("T", " ").slice(0, 19);
+      }
+    }
+
+    function generarRecomendaciones(perfil, m) {
+      const pasos = [];
+      let nivel = "ok";
+      let etiqueta = "OPERACIÓN ÓPTIMA";
+      let resumen = "Tu suministro eléctrico cumple la meta de calidad (>= 99.500%) y el sensor Arduino reporta con normalidad. No necesitas tomar acciones de emergencia.";
+
+      if (!m.enLinea) {
+        nivel = "err";
+        etiqueta = "ACCIÓN INMEDIATA · SENSOR SIN SEÑAL";
+        resumen = `El Arduino lleva ${formatearSegundosHumanos(m.segSinReporte)} sin comunicarse con la nube (límite seguro: 10 min). Revisa tu canal de alertas en Telegram.`;
+        pasos.push({
+          titulo: "Revisa si se apagó tu módem de Internet o el respaldo USB",
+          detalle: "Si hubo un apagón general que apagó el módem Wi-Fi, el Arduino sigue guardando hasta 100 cortes en su memoria interna y los subirá solo al volver Internet."
+        });
+      }
+
+      if (m.uptime24 < SLA_TARGET_PCT || m.budgetUsadoPct >= 100) {
+        nivel = "err";
+        etiqueta = "CRÍTICO · META SLA INCUMPLIDA (< 99.5%)";
+        resumen = `Hoy se rebasó el límite saludable de 432 segundos sin luz (continuidad 24h: ${numFmt3.format(m.uptime24)}%, apagón más largo: ${formatearSegundosHumanos(m.maxCortePeriodo)}).`;
+
+        if (perfil === "frio") {
+          pasos.push({
+            titulo: "Inspecciona temperatura interna de refrigeradores/cámaras",
+            detalle: `Tras un corte máximo de ${formatearSegundosHumanos(m.maxCortePeriodo)}, mantén puertas cerradas y registra la lectura térmica del lote sensible en tu bitácora sanitaria.`
+          });
+        } else if (perfil === "it") {
+          pasos.push({
+            titulo: "Ajusta la autonomía y el auto-apagado limpio de tu UPS",
+            detalle: `Tu corte más largo duró ${formatearSegundosHumanos(m.maxCortePeriodo)}. Configura un UPS con al menos ${Math.ceil((m.maxCortePeriodo / 60) * 1.5)} min de respaldo o activa apagado automático en NAS/servidores.`
+          });
+        } else {
+          pasos.push({
+            titulo: "Protege tus equipos prioritarios y descarga evidencia CSV",
+            detalle: "Conecta módem y equipos esenciales a un respaldo de batería y pulsa «Exportar CSV» arriba para respaldar un reporte de calidad eléctrica ante CFE."
+          });
+        }
+      } else if (m.budgetUsadoPct >= 70 && nivel === "ok") {
+        nivel = "warn";
+        etiqueta = "PREVENTIVO · COLCHÓN SLA BAJO";
+        resumen = `Ya se consumió el ${Math.round(m.budgetUsadoPct)}% del margen diario permitido (${numFmt2.format(m.sinLuzHoy)} s de 432 s).`;
+        pasos.push({
+          titulo: "Posponer tareas críticas sin batería",
+          detalle: "Evita actualizaciones de BIOS/firmware o procesos largos sin respaldo eléctrico durante el resto del día."
+        });
+      }
+
+      if (m.cortes24h >= 5 || (m.totalCortesPeriodo >= 6 && m.pctMicro + m.pctBreve >= 70)) {
+        if (nivel === "ok") {
+          nivel = "warn";
+          etiqueta = "PREVENTIVO · MICROCORTES FRECUENTES";
+          resumen = `Aunque el tiempo total sin luz es corto, sufriste ${m.cortes24h} parpadeos/cortes en 24h (uno cada ${m.mtbfHoras.toFixed(1)} h en promedio). Esto desgasta motores y fuentes.`;
+        }
+        if (perfil === "frio") {
+          pasos.push({
+            titulo: "Verifica protector de voltaje con retardo de 3 a 5 minutos",
+            detalle: `Se acumularon ${m.totalMicro + m.totalBreve} cortes rápidos. Un compresor que intenta arrancar enseguida contra presión alta puede quemarse.`
+          });
+        } else if (perfil === "it") {
+          pasos.push({
+            titulo: "Revisa que tu No-Break sea Interactivo/Online y audita discos",
+            detalle: "Los parpadeos repetidos reinician routers sin respaldo y corrompen arreglos RAID; revisa contactos flojos en pastillas o multicontactos."
+          });
+        } else {
+          pasos.push({
+            titulo: "Instala regulador/supresor de picos y revisa tu centro de carga",
+            detalle: "Muchos parpadeos seguidos suelen deberse a un falso contacto en el interruptor principal o sobrecarga en la línea."
+          });
+        }
+      }
+
+      if (pasos.length === 0) {
+        if (perfil === "frio") {
+          pasos.push({
+            titulo: "Cadena de frío operando sin riesgo eléctrico",
+            detalle: "Descarga tu reporte CSV cada semana para conservar historial auditable de operación continua."
+          });
+        } else if (perfil === "it") {
+          pasos.push({
+            titulo: "Energía limpia y estable para tus servidores",
+            detalle: `Tiempo medio entre fallas de ${m.mtbfHoras.toFixed(1)} h. Mantén pruebas trimestrales de salud de batería en tu UPS.`
+          });
+        } else {
+          pasos.push({
+            titulo: "Todo en orden en tu hogar",
+            detalle: "El monitor vigila 24/7 con aislamiento seguro de 5000 Vrms y te avisará al instante en Telegram si ocurre un apagón."
+          });
+        }
+      }
+
+      return { nivel, etiqueta, resumen, pasos };
+    }
+
+    function impactoEvento(ev, perfil) {
+      const dur = Number(ev.duracion_seg || 0);
+      if (ev.tipo_evento === "MICROCORTE") {
+        return perfil === "frio"
+          ? "Exige protector con retardo de arranque en compresor"
+          : "Parpadeo capaz de reiniciar módem o PC sin No-Break";
+      }
+      if (ev.tipo_evento === "CORTE_BREVE") {
+        return `Entró batería de respaldo durante ${numFmt2.format(dur)} s`;
+      }
+      if (ev.tipo_evento === "APAGON_PROLONGADO") {
+        return dur > 300
+          ? "Crítico: revisar autonomía de batería y temperatura"
+          : "Apagón mayor a 1 min: vigilar carga restante de UPS";
+      }
+      return "Reporte normal de salud";
+    }
+
+    function renderizarTablaEventos(eventos) {
+      const evTbody = document.getElementById("events-tbody");
+      evTbody.replaceChildren();
+
+      const filtrados = (eventos || []).filter(
+        (e) => filtroEventoActual === "ALL" || e.tipo_evento === filtroEventoActual
+      );
+
+      if (filtrados.length === 0) {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.scope = "row";
+        th.textContent = "Sin registros";
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.textContent = "No se encontraron anomalías con el filtro seleccionado en este periodo.";
+        tr.append(th, td);
+        evTbody.appendChild(tr);
+        return;
+      }
+
+      for (const ev of filtrados) {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.scope = "row";
+        th.textContent = formatearFechaCDMX(ev.created_at);
+
+        const tdTipo = document.createElement("td");
+        const bTipo = document.createElement("span");
+        bTipo.className = `badge ${
+          ev.tipo_evento === "APAGON_PROLONGADO" ? "err" :
+          ev.tipo_evento === "CORTE_BREVE" ? "warn" : "ok"
+        }`;
+        bTipo.textContent = ev.tipo_evento;
+        tdTipo.appendChild(bTipo);
+
+        const tdEst = document.createElement("td");
+        tdEst.textContent = ev.estado_red || "—";
+
+        const tdDur = document.createElement("td");
+        tdDur.className = "mono-num";
+        tdDur.textContent = `${numFmt2.format(Number(ev.duracion_seg ?? 0))} s`;
+
+        const tdImp = document.createElement("td");
+        tdImp.textContent = impactoEvento(ev, perfilActual);
+
+        tr.append(th, tdTipo, tdEst, tdDur, tdImp);
+        evTbody.appendChild(tr);
+      }
+    }
+
+    function renderizarTodo(kpi, diario, eventos, esLive, origenCreds = "") {
+      estadoActual = { kpi, diario, eventos, esLive, origen: origenCreds };
+
+      const modeBadge = document.getElementById("mode-badge");
+      document.getElementById("mode-badge-text").textContent =
+        esLive ? `En Vivo · Supabase (${origenCreds})` : "Modo Simulación";
+      modeBadge.className = esLive ? "badge ok" : "badge warn";
+
+      const rawSeg = Number(kpi.segundos_desde_ultimo_reporte ?? 0);
+      const segSinReporte = Math.max(0, rawSeg);
+      baseSegundosSinReporte = segSinReporte;
+      ultimoSyncEpochMs = Date.now();
+
+      // Considerar EN_LINEA si la vista reporta EN_LINEA o si el último latido llegó hace <= 600 s
+      const enLinea = (kpi.estado_dispositivo === "EN_LINEA" || rawSeg <= 600) && segSinReporte <= 600;
+
+      const devBadge = document.getElementById("device-badge");
+      devBadge.textContent = enLinea ? "✓ SENSOR EN LÍNEA" : "✕ SENSOR SIN SEÑAL";
+      devBadge.className = enLinea ? "badge ok" : "badge err";
+
+      const fechaTexto = String(kpi.ultimo_reporte_local || "—").replace("T", " ").slice(0, 19);
+      document.getElementById("last-report-text").textContent =
+        `Último latido: ${fechaTexto} (hace ${formatearSegundosHumanos(segSinReporte)})`;
+
+      const diasObservados = Math.max(1, diario.length);
+      const sumaUptime = diario.reduce((acc, d) => acc + Number(d.uptime_diario_pct ?? 100), 0);
+      const promedioUptimePeriodo = diario.length ? sumaUptime / diasObservados : Number(kpi.uptime_24h_pct ?? 100);
+
+      const totalCortesPeriodo = diario.reduce((acc, d) => acc + Number(d.total_cortes ?? 0), 0);
+      const totalMicro = diario.reduce((acc, d) => acc + Number(d.microcortes ?? 0), 0);
+      const totalBreve = diario.reduce((acc, d) => acc + Number(d.cortes_breves ?? 0), 0);
+      const totalProl  = diario.reduce((acc, d) => acc + Number(d.apagones_prolongados ?? 0), 0);
+      const sumaSinLuzPeriodo = diario.reduce((acc, d) => acc + Number(d.tiempo_sin_luz_seg ?? 0), 0);
+      const maxCortePeriodo = diario.reduce((max, d) => Math.max(max, Number(d.duracion_max_seg ?? 0)), 0);
+
+      const hoy = diario[0] || { tiempo_sin_luz_seg: 0, latidos_ok: 0, total_cortes: 0 };
+      const sinLuzHoy = Number(hoy.tiempo_sin_luz_seg ?? 0);
+      const budgetRestanteSeg = Math.max(0, SLA_BUDGET_DAILY_SEC - sinLuzHoy);
+      const budgetUsadoPct = (sinLuzHoy / SLA_BUDGET_DAILY_SEC) * 100;
+      const budgetLibrePct = Math.max(0, 100 - budgetUsadoPct);
+
+      const horasObservadas = diasObservados * 24;
+      const mtbfHoras = totalCortesPeriodo > 0 ? horasObservadas / totalCortesPeriodo : horasObservadas;
+      const mttrSeg = totalCortesPeriodo > 0 ? sumaSinLuzPeriodo / totalCortesPeriodo : Number(kpi.duracion_promedio_24h_seg ?? 0);
+
+      const uptime24 = Number(kpi.uptime_24h_pct ?? 100);
+      const cortes24h = Number(kpi.cortes_24h ?? 0);
+      const latidosHoy = Number(hoy.latidos_ok ?? 0);
+
+      const pctMicro = totalCortesPeriodo > 0 ? (totalMicro / totalCortesPeriodo) * 100 : 0;
+      const pctBreve = totalCortesPeriodo > 0 ? (totalBreve / totalCortesPeriodo) * 100 : 0;
+      const pctProl  = totalCortesPeriodo > 0 ? (totalProl / totalCortesPeriodo) * 100 : 0;
+
+      // Anillo SVG Hero (escala visual enfatizada 98.5% -> 100%)
+      const circunferencia = 314.16;
+      const progresoVisual = Math.max(0.06, Math.min(1, (uptime24 - 98.5) / 1.5));
+      const circle = document.getElementById("sla-ring-circle");
+      circle.style.strokeDashoffset = String(circunferencia * (1 - progresoVisual));
+      circle.style.stroke = uptime24 >= SLA_TARGET_PCT ? "var(--ok)" : "var(--err)";
+      document.getElementById("hero-uptime-val").textContent = `${numFmt3.format(uptime24)}%`;
+      document.getElementById("hero-budget-pill").textContent =
+        budgetRestanteSeg > 0
+          ? `Colchón hoy: ${Math.round(budgetRestanteSeg)} s libres de 432 s`
+          : `Colchón hoy agotado (${Math.round(sinLuzHoy)} s sin luz)`;
+
+      // Motor Ejecutivo de Recomendaciones
+      const dec = generarRecomendaciones(perfilActual, {
+        enLinea,
+        segSinReporte,
+        uptime24,
+        budgetUsadoPct,
+        sinLuzHoy,
+        maxCortePeriodo,
+        cortes24h,
+        totalCortesPeriodo,
+        totalMicro,
+        totalBreve,
+        pctMicro,
+        pctBreve,
+        mtbfHoras
+      });
+
+      const decPanel = document.getElementById("decision-panel");
+      decPanel.className = `card decision-card ${dec.nivel === "warn" ? "level-warn" : dec.nivel === "err" ? "level-err" : ""}`;
+      const decBadge = document.getElementById("decision-badge");
+      decBadge.textContent = dec.etiqueta;
+      decBadge.className = `badge ${dec.nivel}`;
+      document.getElementById("decision-summary").textContent = dec.resumen;
+
+      const decList = document.getElementById("decision-list");
+      decList.replaceChildren();
+      dec.pasos.forEach((item, idx) => {
+        const li = document.createElement("li");
+        const num = document.createElement("span");
+        num.className = "step-num";
+        num.setAttribute("aria-hidden", "true");
+        num.textContent = String(idx + 1);
+
+        const txtWrap = document.createElement("div");
+        const st = document.createElement("strong");
+        st.textContent = `${item.titulo}: `;
+        txtWrap.append(st, document.createTextNode(item.detalle));
+
+        li.append(num, txtWrap);
+        decList.appendChild(li);
+      });
+
+      // KPIs Operativos
+      document.getElementById("kpi-uptime").textContent = `${numFmt3.format(uptime24)}%`;
+      document.getElementById("kpi-uptime-avg").textContent =
+        `Promedio ${diasObservados} días: ${numFmt3.format(promedioUptimePeriodo)}%`;
+      document.getElementById("hint-uptime").textContent =
+        uptime24 >= SLA_TARGET_PCT ? "Cumple el estándar de calidad (>= 99.5%)." : "Debajo de la meta: requiere respaldo o reclamo.";
+
+      document.getElementById("kpi-budget").textContent =
+        budgetRestanteSeg > 0 ? `${numFmt2.format(budgetRestanteSeg)} s` : "0.00 s (Agotado)";
+      document.getElementById("kpi-budget-sub").textContent =
+        `Usado hoy: ${numFmt2.format(sinLuzHoy)} s de 432 s (${budgetUsadoPct.toFixed(1)}%)`;
+
+      document.getElementById("kpi-mtbf").textContent =
+        totalCortesPeriodo > 0 ? `${mtbfHoras.toFixed(1)} h` : `>${horasObservadas} h`;
+      document.getElementById("kpi-cortes-total").textContent =
+        `${totalCortesPeriodo} cortes en ${diasObservados} día(s)`;
+
+      document.getElementById("kpi-mttr").textContent = `${numFmt2.format(mttrSeg)} s`;
+      document.getElementById("kpi-max-cut").textContent =
+        `Corte más largo: ${numFmt2.format(maxCortePeriodo)} s (${formatearSegundosHumanos(maxCortePeriodo)})`;
+      document.getElementById("hint-mttr").textContent =
+        maxCortePeriodo >= 60
+          ? `Usa un No-Break/UPS con >= ${Math.ceil((maxCortePeriodo / 60) * 1.5)} min de batería.`
+          : "Cortes breves: un UPS básico protege tus equipos.";
+
+      document.getElementById("kpi-cortes-24h").textContent = `${cortes24h} cortes`;
+      document.getElementById("kpi-last-event").textContent =
+        `Último: ${kpi.ultimo_evento || "—"} (${kpi.ultimo_estado_red || "—"})`;
+
+      document.getElementById("kpi-health").textContent = enLinea ? "EN LÍNEA" : "SIN SEÑAL";
+      document.getElementById("kpi-health-sub").textContent =
+        `${latidosHoy} latidos hoy · Hace ${formatearSegundosHumanos(segSinReporte)}`;
+
+      // Bullet Charts Diarios con línea objetivo en 99.5% (75% de 98.0..100.0)
+      const barsContainer = document.getElementById("uptime-bars");
+      barsContainer.replaceChildren();
+      for (const fila of diario.slice(0, 7)) {
+        const pct = Number(fila.uptime_diario_pct ?? 100);
+        const row = document.createElement("div");
+        row.className = "bar-row";
+        row.tabIndex = 0;
+        row.title = `${fila.fecha}: Uptime ${numFmt3.format(pct)}% | Sin luz: ${numFmt2.format(Number(fila.tiempo_sin_luz_seg ?? 0))} s | Cortes: ${fila.total_cortes ?? 0}`;
+
+        const label = document.createElement("span");
+        label.className = "mono-num";
+        label.textContent = fila.fecha;
+
+        const track = document.createElement("div");
+        track.className = "bullet-track";
+
+        const fill = document.createElement("div");
+        fill.className = pct >= 99.5 ? "bullet-fill" : pct >= 99.0 ? "bullet-fill degraded" : "bullet-fill critical";
+        const pos = Math.max(4, Math.min(100, ((pct - 98.0) / 2.0) * 100));
+        fill.style.inlineSize = `${pos}%`;
+
+        const targetLine = document.createElement("div");
+        targetLine.className = "bullet-target-line";
+
+        track.append(fill, targetLine);
+
+        const val = document.createElement("strong");
+        val.className = "bar-val";
+        val.textContent = `${pct >= 99.5 ? "✓ " : "✕ "}${numFmt3.format(pct)}%`;
+
+        row.append(label, track, val);
+        barsContainer.appendChild(row);
+      }
+
+      // Barra apilada de severidad
+      document.getElementById("sev-total-label").textContent = `${totalCortesPeriodo} cortes en ${diasObservados} días`;
+      document.getElementById("bar-sev-micro").style.inlineSize = `${totalCortesPeriodo ? pctMicro : 33.3}%`;
+      document.getElementById("bar-sev-breve").style.inlineSize = `${totalCortesPeriodo ? pctBreve : 33.3}%`;
+      document.getElementById("bar-sev-prol").style.inlineSize  = `${totalCortesPeriodo ? pctProl : 33.4}%`;
+
+      document.getElementById("leg-micro").textContent = `${totalMicro} (${pctMicro.toFixed(0)}%)`;
+      document.getElementById("leg-breve").textContent = `${totalBreve} (${pctBreve.toFixed(0)}%)`;
+      document.getElementById("leg-prol").textContent  = `${totalProl} (${pctProl.toFixed(0)}%)`;
+
+      // Tarjetas OKR (O1, O2, O3)
+      const okr1Badge = document.getElementById("okr1-badge");
+      okr1Badge.textContent = enLinea ? "✓ CUMPLIDO" : "▲ PAUSADO";
+      okr1Badge.className = enLinea ? "badge ok" : "badge warn";
+      document.getElementById("kr1-1-val").textContent = enLinea ? "Activa (< 1 ms)" : "Sin señal";
+      document.getElementById("kr1-1-bar").className = `progress-fill ${enLinea ? "" : "warn"}`;
+      document.getElementById("kr1-1-bar").style.inlineSize = enLinea ? "100%" : "55%";
+
+      const scoreLatidos = enLinea ? 100 : Math.max(8, Math.round(100 - Math.min(92, (segSinReporte - 600) / 36)));
+      const okr2Badge = document.getElementById("okr2-badge");
+      okr2Badge.textContent = enLinea ? "✓ EN LÍNEA" : "✕ SIN SEÑAL";
+      okr2Badge.className = enLinea ? "badge ok" : "badge err";
+      document.getElementById("kr2-1-val").textContent =
+        enLinea ? `OK (${formatearSegundosHumanos(segSinReporte)})` : `Offline (${formatearSegundosHumanos(segSinReporte)})`;
+      document.getElementById("kr2-1-bar").className = `progress-fill ${enLinea ? "" : "err"}`;
+      document.getElementById("kr2-1-bar").style.inlineSize = `${scoreLatidos}%`;
+
+      const pctCola = Math.min(100, Math.round((Math.min(latidosHoy, 288) / 288) * 100)) || (enLinea ? 100 : 45);
+      document.getElementById("kr2-2-val").textContent = `${latidosHoy} latidos hoy`;
+      document.getElementById("kr2-2-bar").style.inlineSize = `${Math.max(20, pctCola)}%`;
+
+      const slaOk = uptime24 >= SLA_TARGET_PCT && budgetUsadoPct <= 100;
+      const okr3Badge = document.getElementById("okr3-badge");
+      okr3Badge.textContent = slaOk ? (budgetUsadoPct >= 70 ? "▲ AJUSTADO" : "✓ SLA OK") : "✕ SLA VIOLADO";
+      okr3Badge.className = slaOk ? (budgetUsadoPct >= 70 ? "badge warn" : "badge ok") : "badge err";
+
+      document.getElementById("kr3-1-val").textContent = `${numFmt3.format(uptime24)}%`;
+      const bar31 = document.getElementById("kr3-1-bar");
+      bar31.className = `progress-fill ${uptime24 >= SLA_TARGET_PCT ? "" : "err"}`;
+      bar31.style.inlineSize = `${Math.max(10, Math.min(100, (uptime24 - 98) * 50))}%`;
+
+      document.getElementById("kr3-2-val").textContent =
+        budgetUsadoPct <= 100 ? `${budgetLibrePct.toFixed(0)}% libre` : `Excedido (${budgetUsadoPct.toFixed(0)}%)`;
+      const bar32 = document.getElementById("kr3-2-bar");
+      bar32.className = `progress-fill ${budgetUsadoPct > 100 ? "err" : budgetUsadoPct >= 70 ? "warn" : ""}`;
+      bar32.style.inlineSize = `${budgetUsadoPct > 100 ? 100 : Math.max(6, budgetLibrePct)}%`;
+
+      // Tabla Diaria SLA
+      const tbody = document.getElementById("daily-tbody");
+      tbody.replaceChildren();
+      for (const d of diario) {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.scope = "row";
+        th.textContent = d.fecha;
+        tr.appendChild(th);
+
+        const up = Number(d.uptime_diario_pct ?? 0);
+        const sinLuz = Number(d.tiempo_sin_luz_seg ?? 0);
+        const usoBudget = (sinLuz / SLA_BUDGET_DAILY_SEC) * 100;
+
+        const tdUp = document.createElement("td");
+        tdUp.className = "mono-num";
+        tdUp.textContent = `${numFmt3.format(up)}%`;
+
+        const tdSla = document.createElement("td");
+        const bSla = document.createElement("span");
+        bSla.className = `badge ${up >= SLA_TARGET_PCT ? "ok" : "err"}`;
+        bSla.textContent = up >= SLA_TARGET_PCT ? "✓ CUMPLE" : "✕ VIOLADO";
+        tdSla.appendChild(bSla);
+
+        const otros = [
+          `${usoBudget.toFixed(1)}% (${numFmt2.format(sinLuz)} s / 432 s)`,
+          d.total_cortes ?? 0,
+          `${d.microcortes ?? 0} / ${d.cortes_breves ?? 0} / ${d.apagones_prolongados ?? 0}`,
+          numFmt2.format(sinLuz),
+          numFmt2.format(Number(d.duracion_max_seg ?? 0)),
+          d.latidos_ok ?? 0
+        ];
+
+        tr.append(tdUp, tdSla);
+        for (const val of otros) {
+          const td = document.createElement("td");
+          td.className = "mono-num";
+          td.textContent = String(val);
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+
+      renderizarTablaEventos(eventos);
+    }
+
+    async function cargarDatos(silencioso = false) {
+      const modo = sourceSelect.value;
+      const syncMsg = document.getElementById("sync-msg");
+      const btnTxt = document.getElementById("btn-refresh-text");
+
+      if (!silencioso) btnTxt.textContent = "Actualizando…";
+
+      try {
+        if (modo !== "live") {
+          const esc = ESCENARIOS_DEMO[modo] || ESCENARIOS_DEMO.demo_estable;
+          syncMsg.textContent = "Escenario de prueba interactivo · Cambia «¿Qué proteges?» para comparar decisiones.";
+          renderizarTodo(esc.kpi, esc.diario, esc.eventos, false);
+          return;
+        }
+
+        const creds = obtenerCredenciales();
+        if (!creds) {
+          syncMsg.textContent = "Sin conexión configurada · Mostrando Demo Estable (pulsa «Conexión» para enlazar Supabase).";
+          const esc = ESCENARIOS_DEMO.demo_estable;
+          renderizarTodo(esc.kpi, esc.diario, esc.eventos, false);
+          return;
+        }
+
+        const headers = {
+          apikey: creds.key,
+          Authorization: `Bearer ${creds.key}`,
+          "Cache-Control": "no-cache",
+          Pragma: "no-cache"
+        };
+
+        // cache: "no-store" fuerza al navegador a no usar caché HTTP sin añadir query params desconocidos a PostgREST
+        const fetchOpts = { headers, cache: "no-store" };
+
+        const [resKpi, resDiario, resEventos, resUltimo] = await Promise.all([
+          fetch(`${creds.url}/rest/v1/v_kpis_energia_24h?select=*`, fetchOpts),
+          fetch(`${creds.url}/rest/v1/v_resumen_energia_diario?select=*&limit=14`, fetchOpts),
+          fetch(`${creds.url}/rest/v1/telemetria_energia_edge?select=created_at,tipo_evento,estado_red,duracion_seg&tipo_evento=neq.MUESTREO_OK&order=created_at.desc&limit=25`, fetchOpts),
+          fetch(`${creds.url}/rest/v1/telemetria_energia_edge?select=id,created_at,tipo_evento,estado_red&order=id.desc&limit=1`, fetchOpts)
+        ]);
+
+        if (!resKpi.ok || !resDiario.ok) {
+          throw new Error(`HTTP ${resKpi.status} / ${resDiario.status}`);
+        }
+
+        const kpiRows = await resKpi.json();
+        const diarioRows = await resDiario.json();
+        const eventosRows = resEventos.ok ? await resEventos.json() : [];
+        const ultimoRows = resUltimo.ok ? await resUltimo.json() : [];
+
+        const kpi = { ...(kpiRows[0] || ESCENARIOS_DEMO.demo_estable.kpi) };
+
+        // Doble verificación directa contra el último registro real de la tabla base (evita desfases de caché)
+        if (ultimoRows.length > 0 && ultimoRows[0].created_at) {
+          const lastRow = ultimoRows[0];
+          const diffSec = Math.max(0, Math.round((Date.now() - new Date(lastRow.created_at).getTime()) / 1000));
+          if (diffSec < Number(kpi.segundos_desde_ultimo_reporte ?? Infinity)) {
+            kpi.segundos_desde_ultimo_reporte = diffSec;
+            kpi.estado_dispositivo = diffSec <= 600 ? "EN_LINEA" : "SIN_SENAL";
+            kpi.ultimo_evento = lastRow.tipo_evento || kpi.ultimo_evento;
+            kpi.ultimo_estado_red = lastRow.estado_red || kpi.ultimo_estado_red;
+            kpi.ultimo_reporte_local = formatearFechaCDMX(lastRow.created_at);
+          }
+        }
+
+        renderizarTodo(kpi, diarioRows, eventosRows, true, creds.origen);
+        syncMsg.textContent = `En vivo · Último latido ID #${ultimoRows[0]?.id ?? "—"} · Sincronizado ${new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date())}`;
+      } catch (err) {
+        syncMsg.textContent = `No se pudo conectar a Supabase (${err.message}). Revisa tu red o llave en «Conexión».`;
+        const esc = ESCENARIOS_DEMO.demo_estable;
+        renderizarTodo(esc.kpi, esc.diario, esc.eventos, false);
+      } finally {
+        btnTxt.textContent = "Actualizar";
+      }
+    }
+
+    document.getElementById("btn-export-csv").addEventListener("click", () => {
+      const filas = estadoActual.diario || [];
+      if (!filas.length) return;
+
+      const encabezados = [
+        "fecha_cdmx",
+        "uptime_diario_pct",
+        "cumple_sla_99_5",
+        "uso_error_budget_pct",
+        "total_cortes",
+        "microcortes",
+        "cortes_breves",
+        "apagones_prolongados",
+        "tiempo_sin_luz_seg",
+        "duracion_max_seg",
+        "latidos_ok"
+      ];
+
+      const lineas = [encabezados.join(",")];
+      for (const d of filas) {
+        const up = Number(d.uptime_diario_pct ?? 0);
+        const sinLuz = Number(d.tiempo_sin_luz_seg ?? 0);
+        lineas.push([
+          d.fecha,
+          up.toFixed(3),
+          up >= SLA_TARGET_PCT ? "SI" : "NO",
+          ((sinLuz / SLA_BUDGET_DAILY_SEC) * 100).toFixed(1),
+          d.total_cortes ?? 0,
+          d.microcortes ?? 0,
+          d.cortes_breves ?? 0,
+          d.apagones_prolongados ?? 0,
+          sinLuz.toFixed(2),
+          Number(d.duracion_max_seg ?? 0).toFixed(2),
+          d.latidos_ok ?? 0
+        ].join(","));
+      }
+
+      const blob = new Blob([lineas.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `reporte_sla_energia_edge_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Contador de edad del último latido en tiempo real segundo a segundo + refresco al volver a la pestaña
+    function iniciarTickerSegundoASegundo() {
+      if (liveTickerId) clearInterval(liveTickerId);
+      liveTickerId = setInterval(() => {
+        if (!estadoActual.kpi || !ultimoSyncEpochMs) return;
+        const delta = Math.floor((Date.now() - ultimoSyncEpochMs) / 1000);
+        const segActual = baseSegundosSinReporte + delta;
+        const fechaTexto = String(estadoActual.kpi.ultimo_reporte_local || "—").replace("T", " ").slice(0, 19);
+        document.getElementById("last-report-text").textContent =
+          `Último latido: ${fechaTexto} (hace ${formatearSegundosHumanos(segActual)})`;
+      }, 1000);
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && sourceSelect.value === "live") {
+        cargarDatos(true);
+      }
+    });
+
+    inicializarEstadoUI();
+    configurarPolling();
+    iniciarTickerSegundoASegundo();
+    cargarDatos();
+  </script>
+</body>
+</html>

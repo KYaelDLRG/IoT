@@ -1,0 +1,46 @@
+# ============================================================================
+# .gitignore - Monitor de Energía Edge 24/7
+# ============================================================================
+
+# 1. Credenciales y Secretos (NUNCA versionar)
+secrets.h
+**/secrets.h
+supabase_config.local.js
+**/supabase_config.local.js
+.env
+.env.*
+*.pem
+*.key
+
+# 2. Compilación Arduino / Binarios / Temporales
+build/
+**/build/
+*.bin
+*.elf
+*.hex
+*.eep
+*.map
+*.o
+*.d
+*.a
+compile_commands.json
+
+# 3. Configuración Local de IDEs y Editores
+.vscode/
+.idea/
+*.suo
+*.user
+*.sln.docstates
+
+# 4. Archivos Temporales del Sistema Operativo
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.tmp
+*.log
+*.swp
+
+# 5. Dependencias Node/Herramientas Auxiliares
+node_modules/
+skills-lock.json
