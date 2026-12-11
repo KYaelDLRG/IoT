@@ -368,12 +368,13 @@ bool conectarWiFi() {
   WiFi.begin(WIFI_SSID, WIFI_PASS);
 
   unsigned long inicio = millis();
-  while (WiFi.status() != WL_CONNECTED && (millis() - inicio < 10000UL)) {
+  while ((WiFi.status() != WL_CONNECTED || WiFi.localIP() == IPAddress(0, 0, 0, 0)) &&
+         (millis() - inicio < 12000UL)) {
     refrescarWatchdog();
     delay(250);
   }
 
-  if (WiFi.status() == WL_CONNECTED) {
+  if (WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0, 0, 0, 0)) {
     Serial.print(F("[WiFi] Conectado. IP: "));
     Serial.println(WiFi.localIP());
     fallosConsecutivosRed = 0;
@@ -381,7 +382,7 @@ bool conectarWiFi() {
     return true;
   }
 
-  Serial.println(F("[WiFi] Sin conexion. Modo cola offline activo."));
+  Serial.println(F("[WiFi] Sin conexion o sin IP valida. Modo cola offline activo."));
   if (!corteActivoISR) mostrarIcono(ICONO_OFFLINE);
   return false;
 }
@@ -403,7 +404,7 @@ void sincronizarNTP() {
 void procesarColaOffline() {
   if (colaCount == 0 || corteActivoISR) return;
 
-  if (WiFi.status() != WL_CONNECTED) {
+  if (WiFi.status() != WL_CONNECTED || WiFi.localIP() == IPAddress(0, 0, 0, 0)) {
     if (millis() - tUltimoIntentoWiFi >= 15000UL) {
       tUltimoIntentoWiFi = millis();
       if (conectarWiFi()) {
@@ -449,37 +450,38 @@ bool enviarSupabase(const EventoEnergia& ev) {
   refrescarWatchdog();
 
   char payload[220];
-  snprintf(
+  int payloadLen = snprintf(
     payload, sizeof(payload),
     "{\"tipo_evento\":\"%s\",\"estado_red\":\"%s\",\"duracion_seg\":%.2f,\"cortes_acumulados\":%lu,\"uptime_pct\":%.3f}",
     ev.tipo_evento, ev.estado_red, ev.duracion_seg,
     (unsigned long)ev.cortes_acumulados, ev.uptime_pct
   );
 
-  char request[540];
-  snprintf(
-    request, sizeof(request),
-    "POST %s HTTP/1.1\r\n"
-    "Host: %s\r\n"
-    "apikey: %s\r\n"
-    "Authorization: Bearer %s\r\n"
-    "Content-Type: application/json\r\n"
-    "Prefer: return=minimal\r\n"
-    "Content-Length: %u\r\n"
-    "Connection: close\r\n\r\n"
-    "%s",
-    SUPABASE_PATH, SUPABASE_HOST, SUPABASE_KEY, SUPABASE_KEY,
-    (unsigned int)strlen(payload), payload
-  );
-
-  sslClient.print(request);
+  // Envío directo de cabeceras y cuerpo para evitar truncamiento de la API key JWT
+  sslClient.print(F("POST "));
+  sslClient.print(SUPABASE_PATH);
+  sslClient.println(F(" HTTP/1.1"));
+  sslClient.print(F("Host: "));
+  sslClient.println(SUPABASE_HOST);
+  sslClient.print(F("apikey: "));
+  sslClient.println(SUPABASE_KEY);
+  sslClient.print(F("Authorization: Bearer "));
+  sslClient.println(SUPABASE_KEY);
+  sslClient.println(F("Content-Type: application/json"));
+  sslClient.println(F("Prefer: return=minimal"));
+  sslClient.print(F("Content-Length: "));
+  sslClient.println(payloadLen);
+  sslClient.println(F("Connection: close"));
+  sslClient.println();
+  sslClient.print(payload);
 
   unsigned long t0 = millis();
   bool exito = false;
+  char linea[64] = {0};
+
   while ((sslClient.connected() || sslClient.available()) && (millis() - t0 < 3500UL)) {
     refrescarWatchdog();
     if (sslClient.available()) {
-      char linea[64];
       size_t len = sslClient.readBytesUntil('\n', linea, sizeof(linea) - 1);
       linea[len] = '\0';
       if (strstr(linea, "201") != nullptr || strstr(linea, "200") != nullptr || strstr(linea, "204") != nullptr) {
@@ -492,7 +494,13 @@ bool enviarSupabase(const EventoEnergia& ev) {
 
   sslClient.stop();
   refrescarWatchdog();
-  Serial.println(exito ? F("[SUPA] Registro guardado OK.") : F("[SUPA] Sin HTTP 201."));
+
+  if (exito) {
+    Serial.println(F("[SUPA] Registro guardado OK."));
+  } else {
+    Serial.print(F("[SUPA] Sin HTTP 201. Respuesta: "));
+    Serial.println(linea[0] ? linea : "Sin respuesta");
+  }
   return exito;
 }
 
@@ -516,33 +524,33 @@ bool enviarTelegramCorte(const EventoEnergia& ev) {
     ev.tipo_evento, ev.duracion_seg, (unsigned long)ev.cortes_acumulados
   );
 
-  char payload[300];
-  snprintf(
+  char payload[320];
+  int payloadLen = snprintf(
     payload, sizeof(payload),
     "{\"chat_id\":\"%s\",\"text\":\"%s\"}",
     TG_CHAT_ID, texto
   );
 
-  char request[560];
-  snprintf(
-    request, sizeof(request),
-    "POST /bot%s/sendMessage HTTP/1.1\r\n"
-    "Host: %s\r\n"
-    "Content-Type: application/json\r\n"
-    "Content-Length: %u\r\n"
-    "Connection: close\r\n\r\n"
-    "%s",
-    TG_BOT_TOKEN, TG_HOST, (unsigned int)strlen(payload), payload
-  );
-
-  sslClient.print(request);
+  // Envío directo de cabeceras y cuerpo para evitar límites de buffer
+  sslClient.print(F("POST /bot"));
+  sslClient.print(TG_BOT_TOKEN);
+  sslClient.println(F("/sendMessage HTTP/1.1"));
+  sslClient.print(F("Host: "));
+  sslClient.println(TG_HOST);
+  sslClient.println(F("Content-Type: application/json"));
+  sslClient.print(F("Content-Length: "));
+  sslClient.println(payloadLen);
+  sslClient.println(F("Connection: close"));
+  sslClient.println();
+  sslClient.print(payload);
 
   unsigned long t0 = millis();
   bool ok = false;
+  char linea[64] = {0};
+
   while ((sslClient.connected() || sslClient.available()) && (millis() - t0 < 3000UL)) {
     refrescarWatchdog();
     if (sslClient.available()) {
-      char linea[64];
       size_t len = sslClient.readBytesUntil('\n', linea, sizeof(linea) - 1);
       linea[len] = '\0';
       if (strstr(linea, "200") != nullptr) {
@@ -555,6 +563,12 @@ bool enviarTelegramCorte(const EventoEnergia& ev) {
 
   sslClient.stop();
   refrescarWatchdog();
-  Serial.println(ok ? F("[TG] Alerta de corte enviada (HTTP 200).") : F("[TG] Sin confirmacion 200."));
+
+  if (ok) {
+    Serial.println(F("[TG] Alerta de corte enviada (HTTP 200)."));
+  } else {
+    Serial.print(F("[TG] Sin confirmacion 200. Respuesta: "));
+    Serial.println(linea[0] ? linea : "Sin respuesta");
+  }
   return ok;
 }
