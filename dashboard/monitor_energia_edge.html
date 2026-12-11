@@ -13,7 +13,7 @@
       }
     } catch {}
   </script>
-  <title>Monitor de Energía Edge 24/7 — Centro de Decisiones UI/UX (v2.2)</title>
+  <title>Monitor de Energía Edge 24/7 — Centro de Decisiones UI/UX (v2.3)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600;700&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -362,6 +362,79 @@
       font-size: 0.82rem;
       font-weight: 700;
       color: var(--muted);
+    }
+
+    /* Barra de Filtro por Rango de Fechas (Desde - Hasta + Atajos 44px) */
+    .date-filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.85rem;
+      padding: 0.8rem 1rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      margin-block-end: 1.25rem;
+    }
+
+    .date-presets {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .date-inputs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .date-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .date-field label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    input[type="date"] {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      font-weight: 600;
+      min-block-size: 2.75rem;
+      padding: 0.45rem 0.7rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background-color: var(--surface-alt);
+      color: var(--text);
+      touch-action: manipulation;
+      transition: border-color 160ms ease;
+    }
+
+    input[type="date"]:hover {
+      border-color: var(--brand);
+    }
+
+    .range-summary-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.38rem;
+      padding: 0.35rem 0.75rem;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     /* HERO DE RESPUESTA EN 3 SEGUNDOS (Semáforo + Anillo SLA + Asistente Guiado) */
@@ -1111,6 +1184,10 @@
     <symbol id="ic-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
       <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>
     </symbol>
+    <symbol id="ic-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect width="18" height="18" x="3" y="4" rx="2" ry="2"/>
+      <line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>
+    </symbol>
   </svg>
 
   <div class="app-shell">
@@ -1189,6 +1266,32 @@
             <option value="demo_apagon">Demo: Apagón Crítico (SLA Violado)</option>
             <option value="demo_offline">Demo: Nodo Sin Señal (&gt;10 min)</option>
           </select>
+        </div>
+      </section>
+
+      <!-- BARRA DE FILTRO TEMPORAL (DESDE / HASTA + ATAJOS RÁPIDOS) -->
+      <section class="date-filter-bar" aria-label="Filtrar métricas e historial por rango de fechas">
+        <div class="date-presets" role="group" aria-label="Atajos rápidos de periodo">
+          <span class="profile-label">
+            <svg class="icon" aria-hidden="true" style="margin-inline-end:0.25rem;"><use href="#ic-calendar"/></svg>Periodo:
+          </span>
+          <button type="button" class="chip-btn date-preset" data-range="today" aria-pressed="false">Hoy</button>
+          <button type="button" class="chip-btn date-preset" data-range="7d" aria-pressed="false">Últimos 7 días</button>
+          <button type="button" class="chip-btn date-preset" data-range="30d" aria-pressed="false">Últimos 30 días</button>
+          <button type="button" class="chip-btn date-preset" data-range="all" aria-pressed="true">Todo el historial</button>
+        </div>
+
+        <div class="date-inputs">
+          <div class="date-field">
+            <label for="date-from">Desde</label>
+            <input type="date" id="date-from" name="dateFrom">
+          </div>
+          <div class="date-field">
+            <label for="date-to">Hasta</label>
+            <input type="date" id="date-to" name="dateTo">
+          </div>
+          <button type="button" id="btn-clear-dates" hidden>Limpiar</button>
+          <span id="range-summary-pill" class="range-summary-pill" aria-live="polite">Mostrando historial completo</span>
         </div>
       </section>
 
@@ -1664,6 +1767,9 @@
     let perfilActual = "it";
     let vistaActual = "resumen";
     let filtroEventoActual = "ALL";
+    let fechaDesde = "";
+    let fechaHasta = "";
+    let presetRangoActual = "all";
     let pollTimerId = null;
     let liveTickerId = null;
     let ultimoSyncEpochMs = 0;
@@ -1675,6 +1781,36 @@
     const keyInput = document.getElementById("supa-key");
     const sourceSelect = document.getElementById("source-select");
     const pollSelect = document.getElementById("poll-select");
+    const dateFromInput = document.getElementById("date-from");
+    const dateToInput = document.getElementById("date-to");
+    const btnClearDates = document.getElementById("btn-clear-dates");
+    const rangeSummaryPill = document.getElementById("range-summary-pill");
+
+    function obtenerHoyCDMX(offsetDias = 0) {
+      const ref = new Date(Date.now() + offsetDias * 86400000);
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Mexico_City",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).format(ref);
+    }
+
+    function extraerFechaCDMX(isoStr) {
+      if (!isoStr) return "";
+      try {
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return String(isoStr).slice(0, 10);
+        return new Intl.DateTimeFormat("en-CA", {
+          timeZone: "America/Mexico_City",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit"
+        }).format(d);
+      } catch {
+        return String(isoStr).slice(0, 10);
+      }
+    }
 
     if (!("closedBy" in HTMLDialogElement.prototype)) {
       const isOutside = (e, dlg) => {
@@ -1686,11 +1822,13 @@
       dialog.addEventListener("pointerup", (e) => { if (pressedOutside && isOutside(e, dialog)) dialog.close(); });
     }
 
-    // Sincronización de estado inicial desde URL (?vista=...&perfil=...) y localStorage
+    // Sincronización de estado inicial desde URL (?vista=...&perfil=...&desde=...&hasta=...) y localStorage
     function inicializarEstadoUI() {
       const params = new URLSearchParams(window.location.search);
       const pUrl = params.get("perfil");
       const vUrl = params.get("vista");
+      const dUrl = params.get("desde");
+      const hUrl = params.get("hasta");
       const savedP = localStorage.getItem(STORAGE_PROFILE_KEY);
 
       if (pUrl && PERFIL_LABELS[pUrl]) perfilActual = pUrl;
@@ -1700,6 +1838,20 @@
         vistaActual = vUrl;
       }
 
+      const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
+      if (dUrl && isoDateRe.test(dUrl)) fechaDesde = dUrl;
+      if (hUrl && isoDateRe.test(hUrl)) fechaHasta = hUrl;
+      if (fechaDesde && fechaHasta && fechaDesde > fechaHasta) {
+        const tmp = fechaDesde;
+        fechaDesde = fechaHasta;
+        fechaHasta = tmp;
+      }
+
+      if (fechaDesde || fechaHasta) {
+        presetRangoActual = "custom";
+      }
+
+      sincronizarControlesFecha();
       actualizarChipsPerfil();
       aplicarVista(vistaActual, false);
     }
@@ -1709,9 +1861,71 @@
         const url = new URL(window.location.href);
         url.searchParams.set("vista", vistaActual);
         url.searchParams.set("perfil", perfilActual);
+        if (fechaDesde) url.searchParams.set("desde", fechaDesde);
+        else url.searchParams.delete("desde");
+        if (fechaHasta) url.searchParams.set("hasta", fechaHasta);
+        else url.searchParams.delete("hasta");
         window.history.replaceState({}, "", url);
       } catch {}
     }
+
+    function sincronizarControlesFecha() {
+      dateFromInput.value = fechaDesde;
+      dateToInput.value = fechaHasta;
+      dateFromInput.max = fechaHasta || "";
+      dateToInput.min = fechaDesde || "";
+      btnClearDates.hidden = !(fechaDesde || fechaHasta);
+
+      for (const btn of document.querySelectorAll(".date-preset")) {
+        btn.setAttribute("aria-pressed", String(btn.dataset.range === presetRangoActual));
+      }
+    }
+
+    function aplicarPresetFecha(preset) {
+      presetRangoActual = preset;
+      const hoy = obtenerHoyCDMX(0);
+      if (preset === "today") {
+        fechaDesde = hoy;
+        fechaHasta = hoy;
+      } else if (preset === "7d") {
+        fechaDesde = obtenerHoyCDMX(-6);
+        fechaHasta = hoy;
+      } else if (preset === "30d") {
+        fechaDesde = obtenerHoyCDMX(-29);
+        fechaHasta = hoy;
+      } else {
+        fechaDesde = "";
+        fechaHasta = "";
+      }
+      sincronizarControlesFecha();
+      sincronizarURL();
+      cargarDatos();
+    }
+
+    for (const pBtn of document.querySelectorAll(".date-preset")) {
+      pBtn.addEventListener("click", () => aplicarPresetFecha(pBtn.dataset.range));
+    }
+
+    function manejarCambioManualFechas() {
+      let d = dateFromInput.value;
+      let h = dateToInput.value;
+      if (d && h && d > h) {
+        // Intercambiar automáticamente si el usuario ingresó Desde > Hasta
+        const tmp = d;
+        d = h;
+        h = tmp;
+      }
+      fechaDesde = d;
+      fechaHasta = h;
+      presetRangoActual = (fechaDesde || fechaHasta) ? "custom" : "all";
+      sincronizarControlesFecha();
+      sincronizarURL();
+      cargarDatos();
+    }
+
+    dateFromInput.addEventListener("change", manejarCambioManualFechas);
+    dateToInput.addEventListener("change", manejarCambioManualFechas);
+    btnClearDates.addEventListener("click", () => aplicarPresetFecha("all"));
 
     function actualizarChipsPerfil() {
       for (const btn of document.querySelectorAll(".chip-btn[data-profile]")) {
@@ -2090,9 +2304,10 @@
       document.getElementById("last-report-text").textContent =
         `Último latido: ${fechaTexto} (hace ${formatearSegundosHumanos(segSinReporte)})`;
 
-      const diasObservados = Math.max(1, diario.length);
+      const diasConDatos = diario.length;
+      const diasObservados = Math.max(1, diasConDatos);
       const sumaUptime = diario.reduce((acc, d) => acc + Number(d.uptime_diario_pct ?? 100), 0);
-      const promedioUptimePeriodo = diario.length ? sumaUptime / diasObservados : Number(kpi.uptime_24h_pct ?? 100);
+      const promedioUptimePeriodo = diasConDatos ? sumaUptime / diasObservados : Number(kpi.uptime_24h_pct ?? 100);
 
       const totalCortesPeriodo = diario.reduce((acc, d) => acc + Number(d.total_cortes ?? 0), 0);
       const totalMicro = diario.reduce((acc, d) => acc + Number(d.microcortes ?? 0), 0);
@@ -2100,6 +2315,15 @@
       const totalProl  = diario.reduce((acc, d) => acc + Number(d.apagones_prolongados ?? 0), 0);
       const sumaSinLuzPeriodo = diario.reduce((acc, d) => acc + Number(d.tiempo_sin_luz_seg ?? 0), 0);
       const maxCortePeriodo = diario.reduce((max, d) => Math.max(max, Number(d.duracion_max_seg ?? 0)), 0);
+
+      const tieneFiltroFecha = Boolean(fechaDesde || fechaHasta);
+      const etiquetaRango = tieneFiltroFecha
+        ? `${fechaDesde || "Inicio"} → ${fechaHasta || "Hoy"}`
+        : `Últimos ${diasConDatos} día(s)`;
+
+      rangeSummaryPill.textContent = tieneFiltroFecha
+        ? `${etiquetaRango} · ${diasConDatos} día(s) · ${totalCortesPeriodo} corte(s)`
+        : `Historial completo · ${diasConDatos} día(s) · ${totalCortesPeriodo} corte(s)`;
 
       const hoy = diario[0] || { tiempo_sin_luz_seg: 0, latidos_ok: 0, total_cortes: 0 };
       const sinLuzHoy = Number(hoy.tiempo_sin_luz_seg ?? 0);
@@ -2109,8 +2333,9 @@
 
       const horasObservadas = diasObservados * 24;
       const mtbfHoras = totalCortesPeriodo > 0 ? horasObservadas / totalCortesPeriodo : horasObservadas;
-      const mttrSeg = totalCortesPeriodo > 0 ? sumaSinLuzPeriodo / totalCortesPeriodo : Number(kpi.duracion_promedio_24h_seg ?? 0);
+      const mttrSeg = totalCortesPeriodo > 0 ? sumaSinLuzPeriodo / totalCortesPeriodo : (tieneFiltroFecha ? 0 : Number(kpi.duracion_promedio_24h_seg ?? 0));
 
+      const uptimeReferencia = tieneFiltroFecha ? promedioUptimePeriodo : Number(kpi.uptime_24h_pct ?? 100);
       const uptime24 = Number(kpi.uptime_24h_pct ?? 100);
       const cortes24h = Number(kpi.cortes_24h ?? 0);
       const latidosHoy = Number(hoy.latidos_ok ?? 0);
@@ -2173,12 +2398,13 @@
         decList.appendChild(li);
       });
 
-      // KPIs Operativos
-      document.getElementById("kpi-uptime").textContent = `${numFmt3.format(uptime24)}%`;
-      document.getElementById("kpi-uptime-avg").textContent =
-        `Promedio ${diasObservados} días: ${numFmt3.format(promedioUptimePeriodo)}%`;
+      // KPIs Operativos (adaptados dinámicamente si hay un rango de fechas activo)
+      document.getElementById("kpi-uptime").textContent = `${numFmt3.format(uptimeReferencia)}%`;
+      document.getElementById("kpi-uptime-avg").textContent = tieneFiltroFecha
+        ? `Rango (${diasConDatos}d): ${etiquetaRango} · 24h vivo: ${numFmt3.format(uptime24)}%`
+        : `Promedio ${diasConDatos} días: ${numFmt3.format(promedioUptimePeriodo)}%`;
       document.getElementById("hint-uptime").textContent =
-        uptime24 >= SLA_TARGET_PCT ? "Cumple el estándar de calidad (>= 99.5%)." : "Debajo de la meta: requiere respaldo o reclamo.";
+        uptimeReferencia >= SLA_TARGET_PCT ? "Cumple el estándar de calidad (>= 99.5%)." : "Debajo de la meta en el periodo seleccionado.";
 
       document.getElementById("kpi-budget").textContent =
         budgetRestanteSeg > 0 ? `${numFmt2.format(budgetRestanteSeg)} s` : "0.00 s (Agotado)";
@@ -2209,7 +2435,15 @@
       // Bullet Charts Diarios con línea objetivo en 99.5% (75% de 98.0..100.0)
       const barsContainer = document.getElementById("uptime-bars");
       barsContainer.replaceChildren();
-      for (const fila of diario.slice(0, 7)) {
+      const filasGrafica = tieneFiltroFecha ? diario.slice(0, 14) : diario.slice(0, 7);
+      if (filasGrafica.length === 0) {
+        const emptyMsg = document.createElement("p");
+        emptyMsg.style.color = "var(--muted)";
+        emptyMsg.style.fontSize = "0.88rem";
+        emptyMsg.textContent = "No hay registros diarios dentro del rango de fechas seleccionado.";
+        barsContainer.appendChild(emptyMsg);
+      }
+      for (const fila of filasGrafica) {
         const pct = Number(fila.uptime_diario_pct ?? 100);
         const row = document.createElement("div");
         row.className = "bar-row";
@@ -2291,6 +2525,17 @@
       // Tabla Diaria SLA
       const tbody = document.getElementById("daily-tbody");
       tbody.replaceChildren();
+      if (diario.length === 0) {
+        const trEmpty = document.createElement("tr");
+        const thEmpty = document.createElement("th");
+        thEmpty.scope = "row";
+        thEmpty.textContent = "Sin registros";
+        const tdEmpty = document.createElement("td");
+        tdEmpty.colSpan = 8;
+        tdEmpty.textContent = "No existen días registrados en el rango Desde / Hasta seleccionado.";
+        trEmpty.append(thEmpty, tdEmpty);
+        tbody.appendChild(trEmpty);
+      }
       for (const d of diario) {
         const tr = document.createElement("tr");
         const th = document.createElement("th");
@@ -2334,6 +2579,25 @@
       renderizarTablaEventos(eventos);
     }
 
+    function filtrarDatasetPorFechas(diarioRows, eventosRows) {
+      if (!fechaDesde && !fechaHasta) {
+        return { diario: diarioRows, eventos: eventosRows };
+      }
+      const diarioFiltrado = (diarioRows || []).filter((d) => {
+        if (fechaDesde && d.fecha < fechaDesde) return false;
+        if (fechaHasta && d.fecha > fechaHasta) return false;
+        return true;
+      });
+      const eventosFiltrados = (eventosRows || []).filter((ev) => {
+        const fLocal = extraerFechaCDMX(ev.created_at);
+        if (!fLocal) return true;
+        if (fechaDesde && fLocal < fechaDesde) return false;
+        if (fechaHasta && fLocal > fechaHasta) return false;
+        return true;
+      });
+      return { diario: diarioFiltrado, eventos: eventosFiltrados };
+    }
+
     async function cargarDatos(silencioso = false) {
       const modo = sourceSelect.value;
       const syncMsg = document.getElementById("sync-msg");
@@ -2344,8 +2608,9 @@
       try {
         if (modo !== "live") {
           const esc = ESCENARIOS_DEMO[modo] || ESCENARIOS_DEMO.demo_estable;
-          syncMsg.textContent = "Escenario de prueba interactivo · Cambia «¿Qué proteges?» para comparar decisiones.";
-          renderizarTodo(esc.kpi, esc.diario, esc.eventos, false);
+          const filtradoDemo = filtrarDatasetPorFechas(esc.diario, esc.eventos);
+          syncMsg.textContent = "Escenario de prueba interactivo · Usa «Periodo» o «¿Qué proteges?» para evaluar decisiones.";
+          renderizarTodo(esc.kpi, filtradoDemo.diario, filtradoDemo.eventos, false);
           return;
         }
 
@@ -2353,7 +2618,8 @@
         if (!creds) {
           syncMsg.textContent = "Sin conexión configurada · Mostrando Demo Estable (pulsa «Conexión» para enlazar Supabase).";
           const esc = ESCENARIOS_DEMO.demo_estable;
-          renderizarTodo(esc.kpi, esc.diario, esc.eventos, false);
+          const filtradoDemo = filtrarDatasetPorFechas(esc.diario, esc.eventos);
+          renderizarTodo(esc.kpi, filtradoDemo.diario, filtradoDemo.eventos, false);
           return;
         }
 
@@ -2367,10 +2633,26 @@
         // cache: "no-store" fuerza al navegador a no usar caché HTTP sin añadir query params desconocidos a PostgREST
         const fetchOpts = { headers, cache: "no-store" };
 
+        // Construir filtros PostgREST alineados a zona horaria America/Mexico_City (-06:00)
+        let queryDiario = `${creds.url}/rest/v1/v_resumen_energia_diario?select=*&order=fecha.desc`;
+        let queryEventos = `${creds.url}/rest/v1/telemetria_energia_edge?select=created_at,tipo_evento,estado_red,duracion_seg&tipo_evento=neq.MUESTREO_OK&order=created_at.desc`;
+
+        if (fechaDesde) {
+          queryDiario += `&fecha=gte.${encodeURIComponent(fechaDesde)}`;
+          queryEventos += `&created_at=gte.${encodeURIComponent(`${fechaDesde}T00:00:00-06:00`)}`;
+        }
+        if (fechaHasta) {
+          queryDiario += `&fecha=lte.${encodeURIComponent(fechaHasta)}`;
+          queryEventos += `&created_at=lte.${encodeURIComponent(`${fechaHasta}T23:59:59.999-06:00`)}`;
+        }
+
+        queryDiario += (fechaDesde || fechaHasta) ? "&limit=365" : "&limit=30";
+        queryEventos += (fechaDesde || fechaHasta) ? "&limit=200" : "&limit=50";
+
         const [resKpi, resDiario, resEventos, resUltimo] = await Promise.all([
           fetch(`${creds.url}/rest/v1/v_kpis_energia_24h?select=*`, fetchOpts),
-          fetch(`${creds.url}/rest/v1/v_resumen_energia_diario?select=*&limit=14`, fetchOpts),
-          fetch(`${creds.url}/rest/v1/telemetria_energia_edge?select=created_at,tipo_evento,estado_red,duracion_seg&tipo_evento=neq.MUESTREO_OK&order=created_at.desc&limit=25`, fetchOpts),
+          fetch(queryDiario, fetchOpts),
+          fetch(queryEventos, fetchOpts),
           fetch(`${creds.url}/rest/v1/telemetria_energia_edge?select=id,created_at,tipo_evento,estado_red&order=id.desc&limit=1`, fetchOpts)
         ]);
 
@@ -2398,12 +2680,14 @@
           }
         }
 
-        renderizarTodo(kpi, diarioRows, eventosRows, true, creds.origen);
+        const filtradoLive = filtrarDatasetPorFechas(diarioRows, eventosRows);
+        renderizarTodo(kpi, filtradoLive.diario, filtradoLive.eventos, true, creds.origen);
         syncMsg.textContent = `En vivo · Último latido ID #${ultimoRows[0]?.id ?? "—"} · Sincronizado ${new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date())}`;
       } catch (err) {
         syncMsg.textContent = `No se pudo conectar a Supabase (${err.message}). Revisa tu red o llave en «Conexión».`;
         const esc = ESCENARIOS_DEMO.demo_estable;
-        renderizarTodo(esc.kpi, esc.diario, esc.eventos, false);
+        const filtradoDemo = filtrarDatasetPorFechas(esc.diario, esc.eventos);
+        renderizarTodo(esc.kpi, filtradoDemo.diario, filtradoDemo.eventos, false);
       } finally {
         btnTxt.textContent = "Actualizar";
       }
@@ -2450,7 +2734,10 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `reporte_sla_energia_edge_${new Date().toISOString().slice(0, 10)}.csv`;
+      const sufijoRango = (fechaDesde || fechaHasta)
+        ? `${fechaDesde || "inicio"}_a_${fechaHasta || obtenerHoyCDMX(0)}`
+        : obtenerHoyCDMX(0);
+      a.download = `reporte_sla_energia_edge_${sufijoRango}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     });

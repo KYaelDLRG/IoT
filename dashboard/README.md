@@ -1,6 +1,6 @@
 # Dashboard Web UI/UX — Centro de Decisiones OKR & KPI (`dashboard/`)
 
-Esta carpeta aloja **[`monitor_energia_edge.html`](monitor_energia_edge.html)** (`v2.2`), diseñado bajo los lineamientos expertos de **`ui-ux-pro-max`** y **`web-design-guidelines`** para ofrecer una experiencia **amigable en 3 segundos** para cualquier usuario y, al mismo tiempo, profundidad analítica completa para auditoría de ingeniería.
+Esta carpeta aloja **[`monitor_energia_edge.html`](monitor_energia_edge.html)** (`v2.3`), diseñado bajo los lineamientos expertos de **`ui-ux-pro-max`** y **`web-design-guidelines`** para ofrecer una experiencia **amigable en 3 segundos** para cualquier usuario y, al mismo tiempo, profundidad analítica completa para auditoría de ingeniería.
 
 ---
 
@@ -9,6 +9,8 @@ Esta carpeta aloja **[`monitor_energia_edge.html`](monitor_energia_edge.html)** 
 - **Respuesta en 3 Segundos (Hero Visual + Asistente Paso a Paso):**
   - **Anillo SVG de Continuidad 24h y Colchón SLA (*Error Budget*):** Muestra de un vistazo el porcentaje de energía y cuántos segundos libres quedan hoy sobre el límite permitido de `432 s/día`.
   - **Chips Táctiles de Perfil (`44×44 px` con iconografía SVG limpia, cero emojis):** Permite elegir con un clic **¿Qué proteges?** (*Cadena de Frío / Farmacia*, *Homelab / Servidores IT*, *Hogar / Equipos Críticos*) traduciendo los datos reales en pasos numerados claros.
+- **Filtrado Temporal por Rango de Fechas (`Desde` – `Hasta` + Atajos Rápidos):**
+  - Incluye chips táctiles de `44×44 px` (**`Hoy`**, **`Últimos 7 días`**, **`Últimos 30 días`**, **`Todo el historial`**) y selectores nativos `<input type="date">` (`Desde` / `Hasta`) con validación cruzada automática, sincronización en URL (`?desde=YYYY-MM-DD&hasta=YYYY-MM-DD`), consultas PostgREST alineadas a **`America/Mexico_City` (`-06:00`)** y exportación `.csv` nombrada con el periodo exacto auditado.
 - **Revelación Progresiva (*Progressive Disclosure* con Estado en URL `?vista=...&perfil=...`):**
   1. `Resumen Operativo`: 6 KPIs clave con ayudas contextuales **`?` (`popover` nativo)** que explican `Uptime`, `Error Budget`, `MTBF` y `MTTR` en lenguaje cotidiano, más **Bullet Charts** con línea vertical de meta SLA (`99.500%`) y radiografía apilada por gravedad.
   2. `OKRs y Confiabilidad`: Seguimiento visual de `OKR 1`, `OKR 2` y `OKR 3` con barras de progreso por *Key Result*.
