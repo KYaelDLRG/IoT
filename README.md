@@ -1,4 +1,4 @@
-# ⚡ Monitor de Energía Edge 24/7 (`v2.2`)
+# ⚡ Monitor de Energía Edge 24/7 (`Firmware v2.3` · `Consola UI/UX v3.1`)
 ### *Porque el apagón que daña tus equipos casi siempre ocurre cuando nadie está mirando — y apaga también el módem que debía avisarte.*
 
 [![Arduino Firmware CI](https://img.shields.io/badge/CI-arduino--cli%20%7C%20unor4wifi-00979D?logo=arduino&logoColor=white)](.github/workflows/arduino-ci.yml)
@@ -10,7 +10,7 @@
 
 > **3:14 a. m.** La energía eléctrica cae en una farmacia local o en un cuarto de servidores. En el mismo segundo se apaga el módem de Internet. A las **5:40 a. m.** la luz regresa. Cuando alguien abre a las **8:00 a. m.**, los focos están encendidos y todo *parece* normal… pero nadie sabe si las vacunas pasaron **12 segundos** o **2 horas y media** fuera de rango térmico, ni cuántos microcortes golpearon el compresor o el arreglo RAID durante la madrugada.
 
-**Monitor de Energía Edge 24/7** cierra ese punto ciego. Es un sistema embebido autónomo construido sobre **Arduino UNO R4 WiFi + Optoacoplador `4N35`** que detecta interrupciones eléctricas en **menos de 1 milisegundo por hardware (`ISR`)**, sigue cronometrando con respaldo propio aunque caiga el Wi-Fi (reteniendo hasta **100 eventos en memoria estática RAM**), sincroniza telemetría auditable hacia **Supabase (PostgreSQL)**, vigila desde la nube si el sitio quedó incomunicado (`pg_cron > 10 min`) y traduce los datos en **decisiones claras por perfil** en un **Dashboard Web UI/UX (`v2.2`)** y alertas críticas sin spam en **Telegram**.
+**Monitor de Energía Edge 24/7** cierra ese punto ciego. Es un sistema embebido autónomo construido sobre **Arduino UNO R4 WiFi + Optoacoplador `4N35`** que detecta interrupciones eléctricas en **menos de 1 milisegundo por hardware (`ISR`)**, sigue cronometrando con respaldo propio aunque caiga el Wi-Fi (reteniendo hasta **100 eventos en memoria estática RAM** y persistiendo el tiempo sin Internet en **`EEPROM`** a prueba de reinicios del Watchdog), sincroniza telemetría auditable hacia **Supabase (PostgreSQL)**, vigila desde la nube si el sitio quedó incomunicado (`pg_cron > 10 min`) y traduce los datos en **decisiones claras por perfil** en una **Consola Operativa Condensada Multi-Gráfico (`v3.1`)** y alertas críticas sin spam en **Telegram**.
 
 ---
 
@@ -30,8 +30,8 @@ Los enchufes o sensores "inteligentes" domésticos fracasan ante este problema p
 |---|---|
 | Monitoreo continuo `24/7` de presencia/ausencia de red monofásica (`127 V AC`) mediante fuente testigo `5 V DC` con **aislamiento galvánico óptico de `5000 Vrms` (`4N35`)** y red de descarga rápida (`< 150 ms`). | No es un analizador fiscal trifásico de calidad armónica (THD), factor de potencia ($\cos \varphi$) ni facturación de consumo en kWh. |
 | Captura determinista de caída y retorno por **interrupción externa en `D2` (`ISR < 1 ms`)**, alarma local inmediata (LEDs `D3`/`D4`, matriz `8x12` y zumbador `D5`) con **botón físico silenciador (`D6`)**. | No es un sistema UPS de potencia para alimentar electrodomésticos o servidores; respalda únicamente su propia lógica de ultra-bajo consumo (`~0.54 W`, `> 60 h` con un PowerBank estándar). |
-| **Cola circular estática en SRAM (`100 eventos`, `0` uso de `String`/Heap)** que sobrevive caídas totales de Wi-Fi/ISP y sincroniza en orden FIFO al volver Internet. | No interviene ni secciona líneas de media tensión ni tableros principales sin interfaz aislada. |
-| Analítica localizada en **`America/Mexico_City`** (Supabase), **Centro Web de Decisiones UI/UX (`OKRs` + `KPIs` + exportación CSV)** y **alertas Telegram libres de spam** (exclusivamente en cortes reales y nodo fuera de línea `> 10 min`). | |
+| **Cola circular estática en SRAM (`100 eventos`, `0` uso de `String`/Heap) + persistencia en `EEPROM`** que sobrevive caídas totales de Wi-Fi/ISP e incluso reinicios por Watchdog (`WDT`), sincronizando en orden FIFO al volver Internet. | No interviene ni secciona líneas de media tensión ni tableros principales sin interfaz aislada. |
+| Analítica localizada en **`America/Mexico_City`** (Supabase), **Consola Operativa Condensada `v3.1` (`8 KPIs con sparklines`, `5 gráficos SVG`, filtro `Desde/Hasta`, *cross-filtering* y CSV)** y **alertas Telegram libres de spam** (en cortes eléctricos `[AC]` `>= 0.50 s`, reconexiones tras caída de Internet `[WAN]` `>= 10 s` y nodo fuera de línea `> 10 min`). | |
 
 ### 1.3 ¿A Quién Afecta Directamente?
 1. **Cadena de Frío, Farmacias, Clínicas y Comercios Alimentarios:**
@@ -49,8 +49,8 @@ Los enchufes o sensores "inteligentes" domésticos fracasan ante este problema p
 - **RF-01 (Captura Determinista por Hardware):** Detectar flancos de caída y restauración en `D2` mediante `attachInterrupt(..., CHANGE)` con filtro antirrebote de `25 ms` y suprimir transitorios mecánicos espurios `< 0.50 s`.
 - **RF-02 (HMI Local y Silenciamiento en Sitio):** Conmutar LED Verde (`D3`) y LED Rojo (`D4`) desde la ISR, actualizar íconos en matriz LED `8x12`, modular alarma acústica no bloqueante (`500 ms`) en `D5` y silenciarla manualmente vía botón diagonal en `D6` (`INPUT_PULLUP`).
 - **RF-03 (Clasificación Automática y Perfiles Operativos):** Clasificar cada falla restaurada en `MICROCORTE`, `CORTE_BREVE` o `APAGON_PROLONGADO`, soportando perfil de laboratorio (`MODO_DIDACTICO = true`, latido `15 s`) y producción `24/7` (`false`, latido `5 min` = `288/día`).
-- **RF-04 (Persistencia Cloud y Centro Web de Decisiones UI/UX):** Almacenar telemetría vía HTTPS `POST` en `public.telemetria_energia_edge` y alimentar [`dashboard/monitor_energia_edge.html`](dashboard/monitor_energia_edge.html) (`v2.2`) con seguimiento de **3 OKRs**, **6 KPIs ejecutivos** (`Uptime`, *Error Budget* `432 s/día`, `MTBF`, `MTTR`, Severidad, Salud del Sensor), exportación `.csv` y asistente de decisiones por perfil.
-- **RF-05 (Alertamiento Inteligente Cero-Spam en Telegram):** Notificar por Telegram **únicamente** ante **(a)** cortes eléctricos reales (`>= 0.50 s`, con *cooldown* de `10 s`, cero spam en arranque o latidos) y **(b)** caída total del nodo **`> 10 min` sin señal** detectada desde Supabase (`pg_cron` + `pg_net`, con *cooldown* de `30 min` y rearme silencioso).
+- **RF-04 (Persistencia Cloud y Consola Web Condensada Multi-Gráfico `v3.1`):** Almacenar telemetría vía HTTPS `POST` en `public.telemetria_energia_edge` (aislando cortes eléctricos de eventos `RECONEXION_RED`) y alimentar [`dashboard/monitor_energia_edge.html`](dashboard/monitor_energia_edge.html) (`v3.1`) con seguimiento de **3 OKRs**, **8 KPIs condensados con micro-sparklines y percentiles `P50/P90/P95`**, **5 gráficos SVG interactivos**, filtros contextuales AC/WAN, rango de fechas `Desde/Hasta` en `America/Mexico_City`, exportación `.csv` y asistente de decisiones por perfil.
+- **RF-05 (Alertamiento Inteligente Cero-Spam en Telegram con Doble Cliente TLS):** Notificar por Telegram mediante sockets TLS separados (`sslClient` / `tgSslClient`) **únicamente** ante **(a)** cortes eléctricos reales `[AC]` (`>= 0.50 s`, *cooldown* `10 s`), **(b)** reconexión tras caída de Internet `[WAN]` (`RECONEXION_RED >= 10 s`, *cooldown* independiente `30 s`, con tiempo offline respaldado en `EEPROM` ante reinicios `WDT`) y **(c)** caída prolongada del nodo **`> 10 min` sin señal** detectada desde Supabase (`pg_cron` + `pg_net`, *cooldown* `30 min`).
 
 ### 2.2 Requisitos No Funcionales (RNF)
 - **RNF-01 (Latencia de Tiempo Real):** Respuesta en ISR **`< 1 ms`**; descarga física del capacitor del cargador testigo **`< 150 ms`** mediante red *bleeder* (`LED blanco + 220 Ω`). Detección física total **`< 1 s`**.
@@ -80,11 +80,11 @@ flowchart LR
     UPS["Respaldo 5V USB / PowerBank (> 60 h)"] --> MCU
     BTN["Push Button D6 (Silenciador Diagonal)"] --> MCU
     MCU --> HMI["HMI Local: LEDs D3/D4 + Zumbador D5 + Matriz 8x12"]
-    MCU -->|"Cola Circular SRAM (100 slots) -> HTTPS 443"| SUPA["Supabase PostgreSQL (telemetria_energia_edge)"]
-    MCU -->|"Solo Cortes Reales (>= 0.5s, Cooldown 10s)"| TG["Telegram Bot API (Cero Spam)"]
-    SUPA --> VIEWS["Vistas Analíticas (America/Mexico_City, security_invoker)"]
+    MCU -->|"sslClient -> Cola SRAM (100 slots) + EEPROM WAN"| SUPA["Supabase PostgreSQL (telemetria_energia_edge)"]
+    MCU -->|"tgSslClient -> Cortes [AC] (>=0.5s) y Reconexión [WAN] (>=10s)"| TG["Telegram Bot API (Cero Spam)"]
+    SUPA --> VIEWS["Vistas Analíticas CDMX (Diario, 24h, Conectividad)"]
     SUPA -->|"pg_cron (5 min) -> Solo Fuera de Línea (> 10 min)"| TG
-    VIEWS --> DASH["Centro Web de Decisiones UI/UX v2.2 (OKRs, KPIs, CSV)"]
+    VIEWS --> DASH["Consola Operativa Condensada v3.1 (8 KPIs, 5 Gráficos SVG, CSV)"]
 ```
 
 ---
@@ -99,7 +99,7 @@ Cada criterio de evaluación de **Sistemas Embebidos (20% c/u)** cuenta con evid
 | **2** | **Justificación del sistema embebido** | **20%** | **[`docs/adr/001-justificacion-sistema-embebido.md`](docs/adr/001-justificacion-sistema-embebido.md)** | Comparativa cuantitativa vs. PC/SO y monitores comerciales; dedicación 24/7 (`WDT`), `32 KB` SRAM sin Heap, mapeo GPIO sensores/actuadores y tiempo real `ISR < 1 ms`. |
 | **3** | **Metodología de diseño** | **20%** | **[`docs/metodologia.md`](docs/metodologia.md)** | Secuencia completa de 8 fases: matriz ponderada de 3 ideas, requisitos, arquitectura, cálculos del `4N35`/bleeder, diagramas **Mermaid** de hardware y flujo `v2.1`, pruebas, ajustes y CI. |
 | **4** | **Viabilidad de la solución** | **20%** | **[`docs/viabilidad.md`](docs/viabilidad.md)** | Huella Flash (`32.2%`) / SRAM (`34.2%`), balance en `mA`/`W` (`108.8 mA` normal, `~60.6 h` autonomía), BOM en México (`$889.00 MXN`), OPEX `$0`, cronograma, riesgos y pruebas `PV-01..PV-07`. |
-| **5** | **Registro de avances** | **20%** | **[`CHANGELOG.md`](CHANGELOG.md)** y **[`MEMORY.md`](MEMORY.md)** | Bitácora cronológica (`Semana 1` a `Semana 4`, `v1.0.0` $\rightarrow$ `v2.2.0`), dificultades reales de protoboard/red, aprendizajes, ajustes y vínculo a [`docs/evidencias/`](docs/evidencias/README.md). |
+| **5** | **Registro de avances** | **20%** | **[`CHANGELOG.md`](CHANGELOG.md)** y **[`MEMORY.md`](MEMORY.md)** | Bitácora cronológica (`Semana 1` a `Semana 4`, `v1.0.0` $\rightarrow$ `v3.1.0`), dificultades reales de protoboard/sockets TLS/EEPROM WDT, aprendizajes, ajustes y vínculo a [`docs/evidencias/`](docs/evidencias/README.md). |
 
 ---
 
@@ -110,18 +110,18 @@ IoT/
 ├── .agent/skills/                                  # Skills de ingeniería (Embebidos, Arduino CLI, Supabase, ADRs, UI/UX, Storytelling)
 ├── .github/workflows/arduino-ci.yml                # CI en GitHub Actions: compilación automática con arduino-cli (unor4wifi)
 ├── AGENTS.md                                       # Reglas operativas, convenciones C++ determinista / SQL y política cero secretos
-├── MEMORY.md                                       # Memoria viva de hardware, firmware v2.1, Dashboard v2.2 y aprendizajes
+├── MEMORY.md                                       # Memoria viva de hardware, firmware v2.3, Consola v3.1 y aprendizajes
 ├── README.md                                       # [Rúbrica 1] Narrativa del problema, alcance, requisitos, OKRs/KPIs y despliegue
-├── CHANGELOG.md                                    # [Rúbrica 5] Historial cronológico v1.0.0 -> v2.2.0, fallas reales y evidencias
+├── CHANGELOG.md                                    # [Rúbrica 5] Historial cronológico v1.0.0 -> v3.1.0, fallas reales y evidencias
 ├── firmware/
 │   └── monitor_energia_v2_1/
-│       ├── monitor_energia_v2_1.ino                # Firmware v2.1 (ISR < 1 ms, WDT 5.5s, Cola 100, HTTPS + Telegram Anti-Spam)
+│       ├── monitor_energia_v2_1.ino                # Firmware v2.3 (ISR < 1 ms, WDT 5.5s, EEPROM WAN, Doble TLS, Cola 100)
 │       ├── secrets.example.h                       # Plantilla pública de credenciales (copiar a secrets.h local)
 │       └── sketch.json                             # Metadatos FQBN (arduino:renesas_uno:unor4wifi) para Arduino IDE / CLI
 ├── cloud/
-│   └── supabase_schema.sql                         # DDL idempotente, vistas America/Mexico_City y watchdog pg_cron anti-spam
+│   └── supabase_schema.sql                         # DDL idempotente, vistas America/Mexico_City (AC + WAN) y watchdog pg_cron
 ├── dashboard/
-│   ├── monitor_energia_edge.html                   # Centro de Decisiones UI/UX v2.2 (Anillo SLA, OKRs, MTBF/MTTR, Bullet Charts, CSV)
+│   ├── monitor_energia_edge.html                   # Consola Operativa Condensada v3.1 (8 KPIs, 5 Gráficos SVG, Cross-Filter, CSV)
 │   ├── supabase_config.example.js                  # Plantilla de conexión local para el navegador (copiar a *.local.js)
 │   └── README.md                                   # Guía de arquitectura UX, accesibilidad WCAG AA y uso seguro
 └── docs/
@@ -155,7 +155,7 @@ IoT/
    arduino-cli upload -p COM3 --fqbn arduino:renesas_uno:unor4wifi firmware/monitor_energia_v2_1
    ```
 
-### Paso 3 · Abrir el Centro Web de Decisiones (`v2.2`)
+### Paso 3 · Abrir la Consola Operativa Condensada (`v3.1`)
 1. Copia la plantilla local del Dashboard (ignorada por Git) o usa el botón **«Conexión»** en pantalla:
    ```bash
    cp dashboard/supabase_config.example.js dashboard/supabase_config.local.js

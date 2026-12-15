@@ -18,10 +18,26 @@
 | **`v2.2.0`** | Semana 4 (Días 19–20) | Rediseño experto UI/UX del **Centro Web de Decisiones (`monitor_energia_edge.html`)** con OKRs, KPIs (`MTBF`/`MTTR`/`Error Budget`), filtro temporal `Desde/Hasta` en zona CDMX, polling en vivo sin caché y política anti-spam en Telegram. | [`dashboard/monitor_energia_edge.html`](dashboard/monitor_energia_edge.html), [`dashboard/README.md`](dashboard/README.md), prueba `PV-07` y `07_dashboard_okr_decisiones.png` |
 | **`v2.4.0`** | Semana 4 (Día 21) | Rastreo extremo a extremo de **desconexiones de Internet, reconexiones (`RECONEXION_RED`) y tiempos offline** en firmware, vista `v_incidentes_conectividad` en Supabase y pestaña/franja WAN en vivo en Dashboard `v2.4`. | [`monitor_energia_v2_1.ino`](firmware/monitor_energia_v2_1/monitor_energia_v2_1.ino), [`supabase_schema.sql`](cloud/supabase_schema.sql) y [`monitor_energia_edge.html`](dashboard/monitor_energia_edge.html) |
 | **`v3.0.0`** | Semana 4 (Día 21) | Rediseño completo a **Consola Operativa Condensada y Multi-Gráfico (`v3.0`)** con las skills `frontend-design`, `kpi-dashboard-design` y `data-visualization`: 8 KPIs con sparklines y `P50/P90/P95`, Bento Grid de 5 gráficos SVG interactivos, *cross-filtering* y 3 tablas ordenables (`aria-sort`). | [`dashboard/monitor_energia_edge.html`](dashboard/monitor_energia_edge.html), [`dashboard/README.md`](dashboard/README.md) y [`.agent/skills/`](.agent/skills) |
+| **`v3.1.0` / `FW v2.3`** | Semana 4 (Día 22) | **Persistencia `EEPROM` del tiempo sin Internet ante reinicios `WDT`**, doble socket TLS (`sslClient` + `tgSslClient`), mensajes ASCII `[AC]`/`[WAN]` en Firmware `v2.3`, y **filtros contextuales dinámicos WAN/AC + ocultamiento estricto `[hidden]`** en Consola `v3.1`. | [`monitor_energia_v2_1.ino`](firmware/monitor_energia_v2_1/monitor_energia_v2_1.ino), [`monitor_energia_edge.html`](dashboard/monitor_energia_edge.html) y [`dashboard/README.md`](dashboard/README.md) |
 
 ---
 
-## [`v3.0.0`] — Semana 4 (Diciembre 2026): Consola Operativa Condensada y Multi-Gráfico (`Dashboard v3.0`) (Actual)
+## [`v3.1.0` / `Firmware v2.3`] — Semana 4 (Diciembre 2026): Persistencia EEPROM Offline ante WDT, Doble Cliente TLS y Filtros Contextuales WAN/AC (Actual)
+
+### Actividades y Decisiones Técnicas Implementadas
+- `feat(firmware)`: Actualización de [`monitor_energia_v2_1.ino`](firmware/monitor_energia_v2_1/monitor_energia_v2_1.ino) a **Firmware `v2.3`** incorporando **`#include <EEPROM.h>`** (`guardarEstadoOfflineEEPROM` / `limpiarEstadoOfflineEEPROM`, bandera `0xA5` y acumulador `float` actualizado cada `5 s`) para preservar el tiempo exacto desconectado de Internet incluso si el Hardware Watchdog (`WDT 5.5 s`) reinicia el MCU durante bloqueos prolongados de reconexión Wi-Fi, despachando `RECONEXION_RED` a Supabase y Telegram al recuperar enlace en `setup()`.
+- `fix(firmware)`: Separación de dos instancias TLS independientes (**`sslClient`** para Supabase y **`tgSslClient`** para Telegram Bot API) con limpieza previa de socket (`tgSslClient.stop()`), margen de estabilización (`350 ms` / `600 ms`), prefijos ASCII puros (`[WAN]` y `[AC]`), diagnóstico de respuestas `"description"` de Telegram y estimación de punto medio (`tUltimoExitoSupaMs`) cuando cae el ISP con Wi-Fi local activo.
+- `feat(dashboard)`: Evolución de [`dashboard/monitor_energia_edge.html`](dashboard/monitor_energia_edge.html) y [`dashboard/README.md`](dashboard/README.md) a **`v3.1`**, agregando filtros contextuales dinámicos de desconexión WAN (**`Todas WAN`**, **`Edge RAM`**, **`Brecha Cloud`**, **`En curso`**) que alternan automáticamente con los filtros de severidad eléctrica según la pestaña activa, además de blindar `[hidden] { display: none !important; }` sobre paneles flexibles.
+
+### Dificultades Encontradas, Ajustes y Aprendizajes (`FW v2.3` / `UI v3.1`)
+- **Dificultad (Reinicio por Watchdog durante reconexión Wi-Fi borraba el cronómetro offline en RAM y colisión de socket TLS consecutivo):** Si el router tardaba en responder durante `WiFi.begin()`, un eventual reset de `WDT` reiniciaba `sinInternetActivo = false`, perdiendo la duración previa de la caída; asimismo, abrir una segunda sesión TLS inmediata hacia `api.telegram.org` sobre el mismo `WiFiSSLClient` recién cerrado con Supabase o enviar emojis UTF-8 multibyte podía fallar en el puente ESP32-S3.
+  - *Ajuste:* Se respaldó el tiempo offline en `EEPROM` cada `5 s`, se redujo la espera de `conectarWiFi()` a `8 s` con refrescos `WDT` cada `200 ms`, se desacopló `tgSslClient` y se adoptaron etiquetas ASCII `[WAN]`/`[AC]`, logrando entrega confiable de ambas alertas en pruebas reales.
+- **Dificultad (Tarjetas con `display: flex` permanecían visibles al cambiar de pestaña):** En CSS, `.chart-card` y `.table-card` definían `display: flex`, sobreescribiendo el estilo predeterminado del navegador para el atributo `hidden`.
+  - *Ajuste:* Se declaró `[hidden] { display: none !important; }` globalmente y se conmutaron dinámicamente `#ev-filter-group` y `#conn-filter-group`.
+
+---
+
+## [`v3.0.0`] — Semana 4 (Diciembre 2026): Consola Operativa Condensada y Multi-Gráfico (`Dashboard v3.0`)
 
 ### Actividades y Decisiones Técnicas Implementadas
 - `chore(skills)`: Incorporación en [`.agent/skills/`](.agent/skills) de las skills verificadas [`frontend-design`](.agent/skills/frontend-design/SKILL.md) (`anthropics/skills`), [`kpi-dashboard-design`](.agent/skills/kpi-dashboard-design/SKILL.md) (`wshobson/agents`) y [`data-visualization`](.agent/skills/data-visualization/SKILL.md) (`anthropics/knowledge-work-plugins`).

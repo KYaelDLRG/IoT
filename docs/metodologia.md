@@ -157,10 +157,10 @@ flowchart TD
 
 Se diseñó el esquema SQL idempotente en [`cloud/supabase_schema.sql`](../cloud/supabase_schema.sql) junto con la capa de presentación prescriptiva en [`dashboard/monitor_energia_edge.html`](../dashboard/monitor_energia_edge.html) articulando cinco componentes:
 1. **Ingesta indexada:** Tabla `public.telemetria_energia_edge` con índice B-Tree compuesto `(created_at DESC, tipo_evento)` para acelerar consultas de ventana temporal (`24 h` y agrupaciones diarias).
-2. **Analítica localizada (`America/Mexico_City`):** Vistas `v_resumen_energia_diario` y `v_kpis_energia_24h` configuradas con `WITH (security_invoker = true)` para respetar permisos de rol sin exponer privilegios de propietario.
-3. **Control de estado Anti-Spam:** Tabla singleton `public.monitor_estado_alerta` (`CHECK (id = 1)`) que almacena si ya se notificó una caída del nodo.
-4. **Watchdog en la Nube (`pg_cron` + `pg_net`):** Tarea programada `vigilar-arduino-offline` (`*/5 * * * *`) que ejecuta `verificar_arduino_offline()`. Si el Arduino lleva `> 10 min` sin insertar registros, envía una única alerta `⚠️ ALERTA MONITOR EDGE (FUERA DE LÍNEA)` a Telegram (con *cooldown* de `30 min`) y marca `offline_notificado = true`; cuando el Arduino vuelve a reportar, limpia silenciosamente la bandera sin generar spam de reconexión.
-5. **Centro Web de Decisiones UI/UX (`v2.2`):** Interfaz web responsiva sin dependencias externas (diseñada con revelación progresiva, accesibilidad WCAG AA, *Bullet Charts* con umbral SLA `99.5%`, glosario contextual `popover` y auto-actualización sin caché) que traduce las vistas SQL en **cumplimiento de OKRs (`O1..O3`)**, **KPIs de confiabilidad (`Uptime`, `Error Budget` `432 s`, `MTBF`, `MTTR`)**, exportación `.csv` y recomendaciones accionables por perfil (*Cadena de Frío*, *Homelab / IT*, *Hogar Crítico*).
+2. **Analítica localizada (`America/Mexico_City`):** Vistas `v_resumen_energia_diario`, `v_kpis_energia_24h` y `v_incidentes_conectividad` configuradas con `WITH (security_invoker = true)` para aislar cortes eléctricos frente a caídas de Internet WAN sin exponer privilegios de propietario.
+3. **Control de estado Anti-Spam:** Tabla singleton `public.monitor_estado_alerta` (`CHECK (id = 1)`) que almacena si ya se notificó una caída prolongada del nodo.
+4. **Watchdog en la Nube (`pg_cron` + `pg_net`) y Persistencia `EEPROM` en el Borde (`Firmware v2.3`):** Tarea programada `vigilar-arduino-offline` (`*/5 * * * *`) que alerta si el nodo supera `> 10 min` sin señal, complementada en el Arduino con respaldo en `EEPROM` cada `5 s` y doble cliente TLS (`sslClient` / `tgSslClient`) que reporta `[WAN] DESCONEXION A INTERNET DETECTADA` al reconectarse tras caídas `>= 10 s` incluso si ocurrió un reinicio por `WDT`.
+5. **Consola Operativa Condensada Multi-Gráfico (`v3.1`):** Interfaz web responsiva sin dependencias externas que traduce las vistas SQL en **cumplimiento de OKRs (`O1..O3`)**, **8 KPIs con micro-sparklines y percentiles (`P50/P90/P95`)**, **5 gráficos SVG interactivos** (curva dual AC/WAN, columnas apiladas, mapa de calor `7×24 CDMX`, histograma UPS y carril dual swimlane), filtros contextuales AC/WAN, *cross-filtering*, tablas ordenables (`aria-sort`) y exportación `.csv`.
 
 ---
 
@@ -170,7 +170,7 @@ Durante la integración física en protoboard se ejecutaron ciclos de prueba-dia
 1. **Ajuste de descarga del riel primario:** Se detectó con multímetro que el cargador testigo retenía voltaje por varios segundos tras desconectarlo de `127 V AC`. Se diseñó e integró la etapa *bleeder* (`LED blanco + 220 Ω`), logrando detección instantánea y precisa de microcortes de hasta `1 s`.
 2. **Corrección topológica en protoboard:** Se diagnosticaron rieles horizontales seccionados a mitad de la protoboard y se cablearon puentes explícitos verificando aislamiento total (`∞ Ω`) entre `GND_VIGILADO` y `GND_LOGICO`.
 3. **Corrección mecánica del botón silenciador (`D6`):** Se adoptó conexión en **diagonal** del push button táctil de 4 terminales para evitar falsos contactos permanentes.
-4. **Endurecimiento de memoria y red:** Se migró de concatenación dinámica de cadenas a buffers `char[]` fijos con `snprintf()`, añadiendo la cola circular de `100` eventos y el `WDT` de `5.5 s`.
+4. **Endurecimiento de memoria, EEPROM y doble TLS (`v2.1` $\rightarrow$ `v2.3`):** Se migró de concatenación dinámica de cadenas a buffers `char[]` fijos con `snprintf()`, añadiendo la cola circular de `100` eventos, el `WDT` de `5.5 s`, persistencia en `EEPROM` del tiempo sin Internet ante reinicios del Watchdog y clientes TLS dedicados (`sslClient` / `tgSslClient`).
 
 ---
 

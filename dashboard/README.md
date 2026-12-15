@@ -1,13 +1,13 @@
-# Dashboard Web UI/UX — Consola Operativa Condensada (`dashboard/` · `v3.0`)
+# Dashboard Web UI/UX — Consola Operativa Condensada (`dashboard/` · `v3.1`)
 
-Esta carpeta aloja **[`monitor_energia_edge.html`](monitor_energia_edge.html)** (`v3.0`), rediseñado como una **Consola Operativa SCADA / IoT de Alta Densidad** aplicando las skills líderes del ecosistema instaladas en [`.agent/skills/`](../.agent/skills/):
+Esta carpeta aloja **[`monitor_energia_edge.html`](monitor_energia_edge.html)** (`v3.1`), rediseñado como una **Consola Operativa SCADA / IoT de Alta Densidad** aplicando las skills líderes del ecosistema instaladas en [`.agent/skills/`](../.agent/skills/):
 - **[`frontend-design`](../.agent/skills/frontend-design/SKILL.md)** (`anthropics/skills`) — Identidad visual industrial intencional, jerarquía tipográfica limpia y eliminación de espacio desperdiciado.
 - **[`kpi-dashboard-design`](../.agent/skills/kpi-dashboard-design/SKILL.md)** (`wshobson/agents`) — Patrón *Real-Time Operations Center* con métricas condensadas, deltas contra SLA y *drill-down* interactivo.
 - **[`data-visualization`](../.agent/skills/data-visualization/SKILL.md)** (`anthropics/knowledge-work-plugins`) y **[`ui-ux-pro-max`](../.agent/skills/ui-ux-pro-max/SKILL.md)** (`--density 9`) — Selección rigurosa de gráficos, escalas honestas desde cero y codificación accesible más allá del color.
 
 ---
 
-## 1. Arquitectura Visual Condensada y Catálogo Multi-Gráfico (`v3.0`)
+## 1. Arquitectura Visual Condensada y Catálogo Multi-Gráfico (`v3.1`)
 
 - **Cockpit Unificado Compacto (`< 11%` del alto de ventana):**
   - Integra en dos filas densas el **Semáforo Dual en Vivo (Energía AC 127V + Internet WAN con cronómetro segundo a segundo)**, selector de fuente (`Supabase en vivo` o 4 simulaciones enriquecidas), filtro temporal `Desde`–`Hasta` alineado a **`America/Mexico_City` (`-06:00`)**, perfil protegido (*Cadena de Frío*, *Servidores IT*, *Hogar Crítico*) y conmutador de densidad (**`Condensada`** / **`Cómoda`**).
@@ -26,8 +26,9 @@ Esta carpeta aloja **[`monitor_energia_edge.html`](monitor_energia_edge.html)** 
   3. **Mapa de Calor Horario `7 Días × 24 Horas CDMX` (`168` celdas)** con etiquetas numéricas impresas para detectar ventanas horarias críticas de inestabilidad.
   4. **Histograma Operativo de Duraciones (`<1s` a `>60s`)** con cálculo estadístico en tiempo real de `P50`, `P90`, `P95` y `Máximo`.
   5. **Carril Dual de Continuidad (*Swimlane AC 127V vs. Internet WAN*)** + medidores compactos de cumplimiento **`OKR 1`, `OKR 2` y `OKR 3`**.
-- **Cross-Filtering Clicable y Tablas Ordenables Accesibles (`aria-sort`):**
-  - Hacer clic (o pulsar `Enter`/`Espacio`) sobre cualquier día o celda horaria de los gráficos filtra instantáneamente las **3 tablas inferiores** (*Anomalías Eléctricas*, *Caídas/Reconexiones de Internet* y *Auditoría Diaria SLA*), las cuales cuentan con buscador instantáneo, medidores visuales inline y ordenamiento accesible por columna.
+- **Filtros Contextuales Dinámicos, Cross-Filtering Clicable y Tablas Ordenables (`aria-sort`):**
+  - Cambiar entre las pestañas **Analítica Eléctrica**, **Conectividad e Internet** y **OKRs y Auditoría SLA** oculta de forma efectiva los paneles inactivos (`[hidden] { display: none !important; }`) y conmuta automáticamente la barra de filtros del dock entre severidad eléctrica (`Todos / Micro / Breves / Apagones`) y origen de desconexión WAN (`Todas WAN / Edge RAM / Brecha Cloud / En curso`).
+  - Hacer clic (o pulsar `Enter`/`Espacio`) sobre cualquier día o celda horaria de los gráficos filtra instantáneamente las **3 tablas inferiores** (*Anomalías Eléctricas*, *Caídas/Reconexiones de Internet* y *Auditoría Diaria SLA*).
 
 ---
 

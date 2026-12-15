@@ -17,7 +17,7 @@
       }
     } catch {}
   </script>
-  <title>Monitor de Energía Edge 24/7 — Consola Operativa Condensada (v3.0)</title>
+  <title>Monitor de Energía Edge 24/7 — Consola Operativa Condensada (v3.1)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600;700&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -178,6 +178,11 @@
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+
+    /* Garantiza que cualquier panel, tarjeta o grupo de filtros marcado con hidden se oculte */
+    [hidden] {
+      display: none !important;
     }
 
     .skip-link {
@@ -1229,7 +1234,7 @@
             <svg class="icon"><use href="#ic-bolt"/></svg>
           </div>
           <div class="brand-titles">
-            <h1>Monitor de Energía Edge 24/7 <span class="mono-num" style="font-size:0.74rem;color:var(--muted);font-weight:600;">v3.0</span></h1>
+            <h1>Monitor de Energía Edge 24/7 <span class="mono-num" style="font-size:0.74rem;color:var(--muted);font-weight:600;">v3.1</span></h1>
             <div class="brand-sub">
               <span>UNO R4 WiFi · 4N35 5000 Vrms · ISR &lt; 1 ms</span>
               <span id="mode-badge" class="badge ok">
@@ -1257,7 +1262,7 @@
             <option value="demo_estable">Demo: Red estable (99.99%)</option>
             <option value="demo_micro">Demo: Ráfaga de microcortes</option>
             <option value="demo_apagon">Demo: Apagón SLA violado</option>
-            <option value="demo_offline">Demo: Nodo sin Internet (>10m)</option>
+            <option value="demo_offline">Demo: Nodo sin Internet (&gt;10m)</option>
           </select>
 
           <select id="poll-select" aria-label="Intervalo de actualización">
@@ -1632,12 +1637,22 @@
           </div>
 
           <div class="filter-group">
-            <div class="filter-group" role="group" aria-label="Filtrar cortes por severidad">
+            <!-- Filtros contextuales para Cortes Eléctricos (AC) -->
+            <div id="ev-filter-group" class="filter-group" role="group" aria-label="Filtrar cortes por severidad">
               <button type="button" class="chip-btn ev-filter" data-filter="ALL" aria-pressed="true">Todos</button>
               <button type="button" class="chip-btn ev-filter" data-filter="MICROCORTE" aria-pressed="false">Micro</button>
               <button type="button" class="chip-btn ev-filter" data-filter="CORTE_BREVE" aria-pressed="false">Breves</button>
               <button type="button" class="chip-btn ev-filter" data-filter="APAGON_PROLONGADO" aria-pressed="false">Apagones</button>
             </div>
+
+            <!-- Filtros contextuales para Conectividad Internet (WAN) -->
+            <div id="conn-filter-group" class="filter-group" role="group" aria-label="Filtrar desconexiones WAN por origen" hidden>
+              <button type="button" class="chip-btn conn-filter" data-conn-filter="ALL" aria-pressed="true">Todas WAN</button>
+              <button type="button" class="chip-btn conn-filter" data-conn-filter="EDGE_COLA_RAM" aria-pressed="false">Edge RAM</button>
+              <button type="button" class="chip-btn conn-filter" data-conn-filter="BRECHA_CLOUD" aria-pressed="false">Brecha Cloud</button>
+              <button type="button" class="chip-btn conn-filter" data-conn-filter="EN_CURSO" aria-pressed="false">En curso</button>
+            </div>
+
             <input type="search" id="table-search" placeholder="Buscar fecha, tipo o diagnóstico…" aria-label="Buscar en tablas de auditoría">
           </div>
         </div>
@@ -1979,8 +1994,9 @@
     let vistaActual = "consola";
     let dockActual = "all";
     let filtroEventoActual = "ALL";
+    let filtroConnActual = "ALL";
     let busquedaTabla = "";
-    let crossFilter = null; // { tipo: 'fecha' | 'hora', valor: '2026-12-14' | '2:15', etiqueta: '...' }
+    let crossFilter = null; // { tipo: 'fecha' | 'diaHora', valor: '2026-12-14' | '2:15', etiqueta: '...' }
     let fechaDesde = "";
     let fechaHasta = "";
     let presetRangoActual = "all";
@@ -3005,6 +3021,7 @@
       }
 
       const connFiltradas = filasConn.filter((inc) => {
+        if (filtroConnActual !== "ALL" && inc.origen_deteccion !== filtroConnActual) return false;
         if (crossFilter && crossFilter.tipo === "fecha") {
           const f = inc.fecha || extraerFechaCDMX(inc.fin_online_utc || inc.inicio_offline_local);
           if (f !== crossFilter.valor) return false;
@@ -3017,16 +3034,18 @@
       });
 
       document.getElementById("count-conn-tab").textContent = String(connFiltradas.length);
-      document.getElementById("conn-sub-summary").textContent = `${connFiltradas.length} incidente(s) WAN`;
+      document.getElementById("conn-sub-summary").textContent = `${connFiltradas.length} de ${filasConn.length} incidente(s) WAN`;
 
       if (connFiltradas.length === 0) {
         const tr = document.createElement("tr");
         const th = document.createElement("th");
         th.scope = "row";
-        th.textContent = "Sin desconexiones";
+        th.textContent = "Sin coincidencias";
         const td = document.createElement("td");
         td.colSpan = 4;
-        td.textContent = "Enlace continuo a Internet en el filtro seleccionado.";
+        td.textContent = filasConn.length === 0
+          ? "Enlace continuo a Internet en el rango seleccionado."
+          : "No hay desconexiones WAN que coincidan con el filtro activo.";
         tr.append(th, td);
         connTbody.appendChild(tr);
       } else {
@@ -3215,7 +3234,7 @@
       return mapa;
     }
 
-    // --- RENDERIZADO INTEGRAL DE LA CONSOLA v3.0 ---
+    // --- RENDERIZADO INTEGRAL DE LA CONSOLA v3.1 ---
     function renderizarTodo(kpi, diario, eventos, conectividad, esLive, origenCreds = "") {
       estadoActual = { kpi, diario, eventos, conectividad: conectividad || [], esLive, origen: origenCreds };
 
@@ -3510,7 +3529,7 @@
         return true;
       });
       const conectividadFiltrada = (conectividadRows || []).filter((inc) => {
-        const f = inc.fecha || extraerFechaCDMX(inc.fin_online_utc || inc.fin_online_local);
+        const f = inc.fecha || extraerFechaCDMX(inc.fin_online_utc || inc.inicio_offline_local);
         if (!f) return true;
         if (fechaDesde && f < fechaDesde) return false;
         if (fechaHasta && f > fechaHasta) return false;
@@ -3692,6 +3711,12 @@
 
       pEv.className = `card table-card ${modoDock === "events" ? "dock-col-12" : "dock-col-7"}`;
       pCn.className = `card table-card ${modoDock === "conn" ? "dock-col-12" : "dock-col-5"}`;
+
+      // Mostrar filtros relevantes según la vista/tabla activa
+      const grpEv = document.getElementById("ev-filter-group");
+      const grpCn = document.getElementById("conn-filter-group");
+      if (grpEv) grpEv.hidden = !(modoDock === "all" || modoDock === "events");
+      if (grpCn) grpCn.hidden = !(modoDock === "conn");
     }
 
     for (const dBtn of document.querySelectorAll(".dock-tab")) {
@@ -3815,6 +3840,16 @@
         filtroEventoActual = fBtn.dataset.filter;
         for (const b of document.querySelectorAll(".ev-filter")) {
           b.setAttribute("aria-pressed", String(b === fBtn));
+        }
+        renderizarTablasDock();
+      });
+    }
+
+    for (const cBtn of document.querySelectorAll(".conn-filter")) {
+      cBtn.addEventListener("click", () => {
+        filtroConnActual = cBtn.dataset.connFilter;
+        for (const b of document.querySelectorAll(".conn-filter")) {
+          b.setAttribute("aria-pressed", String(b === cBtn));
         }
         renderizarTablasDock();
       });
