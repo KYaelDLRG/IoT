@@ -13,7 +13,7 @@
       }
     } catch {}
   </script>
-  <title>Monitor de Energía Edge 24/7 — Centro de Decisiones UI/UX (v2.3)</title>
+  <title>Monitor de Energía Edge 24/7 — Centro de Decisiones UI/UX (v2.4)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600;700&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -984,6 +984,39 @@
       --ev-5: "Qué hacer / Impacto";
     }
 
+    table.conn-table {
+      --cn-2: "Hora Reconexión (CDMX)";
+      --cn-3: "Tiempo Desconectado";
+      --cn-4: "Estado / Origen";
+      --cn-5: "Diagnóstico Operativo";
+    }
+
+    /* Banner en vivo de estado de Internet y reconexión */
+    .wan-live-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.78rem 1rem;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-inline-start: 5px solid var(--ok);
+      margin-block-end: 1.2rem;
+      font-size: 0.86rem;
+    }
+
+    .wan-live-strip.warn { border-inline-start-color: var(--warn); }
+    .wan-live-strip.err  { border-inline-start-color: var(--err); }
+
+    .wan-live-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
     caption {
       position: absolute;
       inline-size: 1px;
@@ -1068,6 +1101,11 @@
       table.events-table td:nth-child(3)::before { content: var(--ev-3) ": "; font-weight: 600; color: var(--muted); }
       table.events-table td:nth-child(4)::before { content: var(--ev-4) ": "; font-weight: 600; color: var(--muted); }
       table.events-table td:nth-child(5)::before { content: var(--ev-5) ": "; font-weight: 600; color: var(--muted); }
+
+      table.conn-table td:nth-child(2)::before { content: var(--cn-2) ": "; font-weight: 600; color: var(--muted); }
+      table.conn-table td:nth-child(3)::before { content: var(--cn-3) ": "; font-weight: 600; color: var(--muted); }
+      table.conn-table td:nth-child(4)::before { content: var(--cn-4) ": "; font-weight: 600; color: var(--muted); }
+      table.conn-table td:nth-child(5)::before { content: var(--cn-5) ": "; font-weight: 600; color: var(--muted); }
     }
 
     /* Modal Nativo <dialog> */
@@ -1188,6 +1226,9 @@
       <rect width="18" height="18" x="3" y="4" rx="2" ry="2"/>
       <line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>
     </symbol>
+    <symbol id="ic-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>
+    </symbol>
   </svg>
 
   <div class="app-shell">
@@ -1295,6 +1336,19 @@
         </div>
       </section>
 
+      <!-- FRANJA EN VIVO DE CONECTIVIDAD A INTERNET Y ÚLTIMA RECONEXIÓN -->
+      <section id="wan-live-strip" class="wan-live-strip" aria-live="polite">
+        <div class="wan-live-main">
+          <svg class="icon" aria-hidden="true"><use href="#ic-wifi"/></svg>
+          <strong>Conectividad Internet:</strong>
+          <span id="wan-status-badge" class="badge ok">✓ CON INTERNET</span>
+          <span id="wan-live-timer" class="mono-num" style="color: var(--muted);">Verificando enlace…</span>
+        </div>
+        <div id="wan-last-reconnect" style="color: var(--muted); font-variant-numeric: tabular-nums;">
+          Última reconexión registrada: —
+        </div>
+      </section>
+
       <!-- NIVEL 1 (RESPUESTA EN 3 SEGUNDOS): ANILLO SLA + ASISTENTE DE DECISIÓN EN LENGUAJE CLARO -->
       <section class="hero-decision-grid" aria-label="Estado general y guía rápida de decisión">
         <article class="card sla-ring-card">
@@ -1343,6 +1397,9 @@
           </button>
           <button type="button" role="tab" id="tab-okrs" data-view="okrs" aria-selected="false" tabindex="-1">
             OKRs y Confiabilidad
+          </button>
+          <button type="button" role="tab" id="tab-conectividad" data-view="conectividad" aria-selected="false" tabindex="-1">
+            Conectividad e Internet
           </button>
           <button type="button" role="tab" id="tab-bitacora" data-view="bitacora" aria-selected="false" tabindex="-1">
             Bitácora y Auditoría SLA
@@ -1548,6 +1605,78 @@
         </div>
       </section>
 
+      <!-- SECCIÓN CONECTIVIDAD E INTERNET (DESCONEXIONES, RECONEXIONES Y TIEMPOS OFFLINE) -->
+      <section id="sec-conectividad" class="section-block" hidden aria-labelledby="conn-heading">
+        <div class="section-head">
+          <div>
+            <h2 id="conn-heading">Monitoreo de Conectividad, Caídas de Internet y Reconexiones</h2>
+            <span class="sub">Mide cuándo el dispositivo queda sin Internet, cuándo vuelve a conectarse y cuánto tiempo pasa desconectado</span>
+          </div>
+          <button type="button" class="help-trigger" popovertarget="pop-conn" aria-label="Cómo se miden los tiempos sin Internet">?</button>
+        </div>
+
+        <div class="kpi-grid" style="margin-block-end: 1.35rem;">
+          <article class="card">
+            <div class="kpi-top">
+              <span class="kpi-label">Estado Actual de Internet</span>
+            </div>
+            <div class="kpi-value" id="conn-kpi-state">—</div>
+            <div class="kpi-sub" id="conn-kpi-since">Último latido: —</div>
+            <div class="kpi-decision-hint" id="conn-hint-state">Vigila comunicación extremo a extremo con Supabase.</div>
+          </article>
+
+          <article class="card">
+            <div class="kpi-top">
+              <span class="kpi-label">Disponibilidad Internet (WAN)</span>
+            </div>
+            <div class="kpi-value" id="conn-kpi-uptime">—</div>
+            <div class="kpi-sub" id="conn-kpi-count">0 desconexiones en el periodo</div>
+            <div class="kpi-decision-hint">Porcentaje del periodo con conexión activa a la nube.</div>
+          </article>
+
+          <article class="card">
+            <div class="kpi-top">
+              <span class="kpi-label">Tiempo Total Desconectado</span>
+            </div>
+            <div class="kpi-value" id="conn-kpi-total-off">—</div>
+            <div class="kpi-sub" id="conn-kpi-avg-off">Promedio por caída: —</div>
+            <div class="kpi-decision-hint">Acumulado sin Internet en el rango seleccionado.</div>
+          </article>
+
+          <article class="card">
+            <div class="kpi-top">
+              <span class="kpi-label">Desconexión Más Larga</span>
+            </div>
+            <div class="kpi-value" id="conn-kpi-max-off">—</div>
+            <div class="kpi-sub" id="conn-kpi-last-rec">Última reconexión: —</div>
+            <div class="kpi-decision-hint">Útil para decidir si respaldar el módem con Mini-UPS.</div>
+          </article>
+        </div>
+
+        <div class="section-head">
+          <div>
+            <h2>Historial de Desconexiones y Reconexiones de Internet</h2>
+            <span class="sub">Combina eventos cronometrados por el Arduino (<code>RECONEXION_RED</code>) y brechas detectadas en la nube (&gt; 10 min)</span>
+          </div>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="conn-table-caption" class="table-wrapper">
+          <table class="conn-table">
+            <caption id="conn-table-caption">Registro cronológico de caídas de Internet, reconexiones y tiempos desconectado</caption>
+            <thead>
+              <tr>
+                <th scope="col">Inicio Sin Internet (CDMX)</th>
+                <th scope="col">Hora Reconexión (CDMX)</th>
+                <th scope="col">Tiempo Desconectado</th>
+                <th scope="col">Estado / Origen</th>
+                <th scope="col">Diagnóstico Operativo</th>
+              </tr>
+            </thead>
+            <tbody id="conn-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
       <!-- SECCIÓN C: BITÁCORA Y AUDITORÍA CON FILTROS RÁPIDOS -->
       <section id="sec-bitacora" class="section-block" hidden aria-labelledby="audit-heading">
         <div class="section-head">
@@ -1636,6 +1765,11 @@
     <p>Verifican que las tres capas del proyecto cumplan su promesa: <strong>OKR 1</strong> (el hardware detecta rápido y aislado), <strong>OKR 2</strong> (no se pierden datos aunque caiga el Wi-Fi) y <strong>OKR 3</strong> (sabes si la red eléctrica cumple el estándar).</p>
   </div>
 
+  <div id="pop-conn" popover class="glossary-popover">
+    <h3>¿Cómo distingue "Sin Luz" vs. "Sin Internet"?</h3>
+    <p>Si cae el Wi-Fi pero hay luz, el Arduino cronometra la caída localmente y al volver Internet sube <code>RECONEXION_RED</code> sin afectar tu % Uptime eléctrico. Si cae todo por más de 10 minutos, la nube mide el hueco exacto entre el último latido antes de caer y el primero al reconectarse.</p>
+  </div>
+
   <!-- DIÁLOGO MODAL NATIVO PARA CONEXIÓN SUPABASE -->
   <dialog id="config-dialog" closedby="any" aria-labelledby="config-dialog-title">
     <h1 id="config-dialog-title">Fuente de Datos Supabase</h1>
@@ -1694,6 +1828,9 @@
         eventos: [
           { created_at: "2026-12-08T18:10:05Z", tipo_evento: "MICROCORTE", estado_red: "RED_ESTABLE", duracion_seg: 2.40 },
           { created_at: "2026-12-06T23:14:30Z", tipo_evento: "CORTE_BREVE", estado_red: "RED_ESTABLE", duracion_seg: 10.20 }
+        ],
+        conectividad: [
+          { id: 901, fecha: "2026-12-07", inicio_offline_local: "2026-12-07T03:14:10", fin_online_local: "2026-12-07T03:14:58", fin_online_utc: "2026-12-07T09:14:58Z", duracion_offline_seg: 48.50, origen_deteccion: "EDGE_COLA_RAM" }
         ]
       },
       demo_micro: {
@@ -1717,6 +1854,10 @@
           { created_at: "2026-12-08T20:40:22Z", tipo_evento: "MICROCORTE", estado_red: "RED_ESTABLE", duracion_seg: 2.30 },
           { created_at: "2026-12-08T19:12:48Z", tipo_evento: "CORTE_BREVE", estado_red: "RED_ESTABLE", duracion_seg: 8.40 },
           { created_at: "2026-12-08T17:05:11Z", tipo_evento: "MICROCORTE", estado_red: "RED_ESTABLE", duracion_seg: 1.40 }
+        ],
+        conectividad: [
+          { id: 912, fecha: "2026-12-08", inicio_offline_local: "2026-12-08T13:12:50", fin_online_local: "2026-12-08T13:14:25", fin_online_utc: "2026-12-08T19:14:25Z", duracion_offline_seg: 95.20, origen_deteccion: "EDGE_COLA_RAM" },
+          { id: 905, fecha: "2026-12-07", inicio_offline_local: "2026-12-07T18:40:00", fin_online_local: "2026-12-07T18:42:22", fin_online_utc: "2026-12-08T00:42:22Z", duracion_offline_seg: 142.00, origen_deteccion: "EDGE_COLA_RAM" }
         ]
       },
       demo_apagon: {
@@ -1739,6 +1880,10 @@
           { created_at: "2026-12-08T21:30:00Z", tipo_evento: "APAGON_PROLONGADO", estado_red: "RED_ESTABLE", duracion_seg: 640.00 },
           { created_at: "2026-12-08T16:15:10Z", tipo_evento: "APAGON_PROLONGADO", estado_red: "RED_ESTABLE", duracion_seg: 325.00 },
           { created_at: "2026-12-08T13:02:44Z", tipo_evento: "CORTE_BREVE", estado_red: "RED_ESTABLE", duracion_seg: 14.50 }
+        ],
+        conectividad: [
+          { id: 930, fecha: "2026-12-08", inicio_offline_local: "2026-12-08T15:18:35", fin_online_local: "2026-12-08T15:30:00", fin_online_utc: "2026-12-08T21:30:00Z", duracion_offline_seg: 685.00, origen_deteccion: "BRECHA_CLOUD" },
+          { id: 924, fecha: "2026-12-08", inicio_offline_local: "2026-12-08T10:11:40", fin_online_local: "2026-12-08T10:15:10", fin_online_utc: "2026-12-08T16:15:10Z", duracion_offline_seg: 210.40, origen_deteccion: "EDGE_COLA_RAM" }
         ]
       },
       demo_offline: {
@@ -1760,6 +1905,10 @@
         eventos: [
           { created_at: "2026-12-08T08:25:38Z", tipo_evento: "CORTE_BREVE", estado_red: "RESTAURADA", duracion_seg: 5.15 },
           { created_at: "2026-12-08T08:25:07Z", tipo_evento: "CORTE_BREVE", estado_red: "RESTAURADA", duracion_seg: 5.38 }
+        ],
+        conectividad: [
+          { id: 941, fecha: "2026-12-07", inicio_offline_local: "2026-12-07T21:10:00", fin_online_local: "2026-12-07T21:24:00", fin_online_utc: "2026-12-08T03:24:00Z", duracion_offline_seg: 840.00, origen_deteccion: "BRECHA_CLOUD" },
+          { id: 938, fecha: "2026-12-07", inicio_offline_local: "2026-12-07T14:05:12", fin_online_local: "2026-12-07T14:07:18", fin_online_utc: "2026-12-07T20:07:18Z", duracion_offline_seg: 125.60, origen_deteccion: "EDGE_COLA_RAM" }
         ]
       }
     };
@@ -1774,7 +1923,8 @@
     let liveTickerId = null;
     let ultimoSyncEpochMs = 0;
     let baseSegundosSinReporte = 0;
-    let estadoActual = { kpi: null, diario: [], eventos: [], esLive: false, origen: "" };
+    let estadoActual = { kpi: null, diario: [], eventos: [], conectividad: [], esLive: false, origen: "" };
+    const TIPOS_CORTE_ELECTRICO = new Set(["MICROCORTE", "CORTE_BREVE", "APAGON_PROLONGADO"]);
 
     const dialog = document.getElementById("config-dialog");
     const urlInput = document.getElementById("supa-url");
@@ -1798,9 +1948,13 @@
 
     function extraerFechaCDMX(isoStr) {
       if (!isoStr) return "";
+      const str = String(isoStr).trim();
+      if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(str)) {
+        return str.slice(0, 10);
+      }
       try {
-        const d = new Date(isoStr);
-        if (Number.isNaN(d.getTime())) return String(isoStr).slice(0, 10);
+        const d = new Date(str);
+        if (Number.isNaN(d.getTime())) return str.slice(0, 10);
         return new Intl.DateTimeFormat("en-CA", {
           timeZone: "America/Mexico_City",
           year: "numeric",
@@ -1808,7 +1962,7 @@
           day: "2-digit"
         }).format(d);
       } catch {
-        return String(isoStr).slice(0, 10);
+        return str.slice(0, 10);
       }
     }
 
@@ -1834,7 +1988,7 @@
       if (pUrl && PERFIL_LABELS[pUrl]) perfilActual = pUrl;
       else if (savedP && PERFIL_LABELS[savedP]) perfilActual = savedP;
 
-      if (vUrl && ["resumen", "okrs", "bitacora", "todo"].includes(vUrl)) {
+      if (vUrl && ["resumen", "okrs", "conectividad", "bitacora", "todo"].includes(vUrl)) {
         vistaActual = vUrl;
       }
 
@@ -1944,7 +2098,14 @@
         actualizarChipsPerfil();
         sincronizarURL();
         if (estadoActual.kpi) {
-          renderizarTodo(estadoActual.kpi, estadoActual.diario, estadoActual.eventos, estadoActual.esLive, estadoActual.origen);
+          renderizarTodo(
+            estadoActual.kpi,
+            estadoActual.diario,
+            estadoActual.eventos,
+            estadoActual.conectividad,
+            estadoActual.esLive,
+            estadoActual.origen
+          );
         }
       });
     }
@@ -1960,9 +2121,10 @@
       }
 
       const mostrarTodo = nuevaVista === "todo";
-      document.getElementById("sec-resumen").hidden  = !(mostrarTodo || nuevaVista === "resumen");
-      document.getElementById("sec-okrs").hidden     = !(mostrarTodo || nuevaVista === "okrs");
-      document.getElementById("sec-bitacora").hidden = !(mostrarTodo || nuevaVista === "bitacora");
+      document.getElementById("sec-resumen").hidden      = !(mostrarTodo || nuevaVista === "resumen");
+      document.getElementById("sec-okrs").hidden         = !(mostrarTodo || nuevaVista === "okrs");
+      document.getElementById("sec-conectividad").hidden = !(mostrarTodo || nuevaVista === "conectividad");
+      document.getElementById("sec-bitacora").hidden     = !(mostrarTodo || nuevaVista === "bitacora");
 
       if (actualizarUrl) sincronizarURL();
     }
@@ -2100,9 +2262,16 @@
 
     function formatearFechaCDMX(isoStr) {
       if (!isoStr) return "—";
+      const str = String(isoStr).trim();
+      // Si ya viene convertida a hora local America/Mexico_City desde SQL (sin Z ni offset), formatear sin doble desplazamiento
+      if (!/(?:Z|[+-]\d{2}:?\d{2})$/i.test(str)) {
+        const m = str.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})/);
+        if (m) return `${m[3]}/${m[2]}/${m[1]}, ${m[4]}:${m[5]}:${m[6]}`;
+        return str.replace("T", " ").slice(0, 19);
+      }
       try {
-        const d = new Date(isoStr);
-        if (Number.isNaN(d.getTime())) return String(isoStr).replace("T", " ").slice(0, 19);
+        const d = new Date(str);
+        if (Number.isNaN(d.getTime())) return str.replace("T", " ").slice(0, 19);
         return new Intl.DateTimeFormat("es-MX", {
           timeZone: "America/Mexico_City",
           year: "numeric",
@@ -2114,7 +2283,7 @@
           hour12: false
         }).format(d);
       } catch {
-        return String(isoStr).replace("T", " ").slice(0, 19);
+        return str.replace("T", " ").slice(0, 19);
       }
     }
 
@@ -2234,7 +2403,9 @@
       evTbody.replaceChildren();
 
       const filtrados = (eventos || []).filter(
-        (e) => filtroEventoActual === "ALL" || e.tipo_evento === filtroEventoActual
+        (e) =>
+          TIPOS_CORTE_ELECTRICO.has(e.tipo_evento) &&
+          (filtroEventoActual === "ALL" || e.tipo_evento === filtroEventoActual)
       );
 
       if (filtrados.length === 0) {
@@ -2280,8 +2451,187 @@
       }
     }
 
-    function renderizarTodo(kpi, diario, eventos, esLive, origenCreds = "") {
-      estadoActual = { kpi, diario, eventos, esLive, origen: origenCreds };
+    function actualizarBannerConectividadVivo(segActual, ultimoReporteLocal, ultimaReconexion) {
+      const strip = document.getElementById("wan-live-strip");
+      const badge = document.getElementById("wan-status-badge");
+      const timer = document.getElementById("wan-live-timer");
+      const lastRec = document.getElementById("wan-last-reconnect");
+
+      if (segActual <= 120) {
+        strip.className = "wan-live-strip";
+        badge.className = "badge ok";
+        badge.textContent = "✓ CON INTERNET (EN LÍNEA)";
+        timer.textContent = `Enlace activo · Último reporte hace ${formatearSegundosHumanos(segActual)}`;
+      } else if (segActual <= 600) {
+        strip.className = "wan-live-strip warn";
+        badge.className = "badge warn";
+        badge.textContent = "▲ INTERMITENCIA / REINTENTANDO WI-FI";
+        timer.textContent = `Sin reporte reciente hace ${formatearSegundosHumanos(segActual)} (umbral offline: 10 min)`;
+      } else {
+        strip.className = "wan-live-strip err";
+        badge.className = "badge err";
+        badge.textContent = "✕ FUERA DE LÍNEA / SIN INTERNET";
+        timer.textContent = `Tiempo actual desconectado: ${formatearSegundosHumanos(segActual)} (desde ${formatearFechaCDMX(ultimoReporteLocal)})`;
+      }
+
+      if (ultimaReconexion) {
+        const horaRec = formatearFechaCDMX(ultimaReconexion.fin_online_local || ultimaReconexion.fin_online_utc);
+        const durRec = formatearSegundosHumanos(ultimaReconexion.duracion_offline_seg);
+        lastRec.textContent = `Última reconexión: ${horaRec} (tras ${durRec} desconectado)`;
+      } else {
+        lastRec.textContent = "Última reconexión registrada: Sin caídas previas en este periodo";
+      }
+
+      const activeDurCell = document.getElementById("conn-active-dur-cell");
+      if (activeDurCell && segActual > 600) {
+        activeDurCell.textContent = `${formatearSegundosHumanos(segActual)} (${numFmt2.format(segActual)} s)`;
+      }
+    }
+
+    function diagnosticoIncidenteRed(inc) {
+      const dur = Number(inc.duracion_offline_seg || 0);
+      if (inc.en_curso) {
+        return "Dispositivo actualmente sin Internet; revisa módem Wi-Fi, ISP o respaldo USB del nodo.";
+      }
+      if (inc.origen_deteccion === "EDGE_COLA_RAM") {
+        return dur >= 600
+          ? "Caída prolongada de Internet con energía activa en el Arduino; resincronizó su cola RAM al volver la red."
+          : "Desconexión temporal de Wi-Fi/ISP; el Arduino cronometró la caída y volvió a conectarse automáticamente.";
+      }
+      return "Silencio > 10 min detectado en la nube (caída simultánea de módem/energía o pérdida prolongada de red).";
+    }
+
+    function renderizarConectividad(kpi, incidentes, diasObservados, segSinReporte) {
+      const lista = Array.isArray(incidentes) ? incidentes : [];
+      const ultimaReconexion = lista.length > 0 ? lista[0] : null;
+
+      actualizarBannerConectividadVivo(segSinReporte, kpi.ultimo_reporte_local, ultimaReconexion);
+
+      const estadoTxt =
+        segSinReporte <= 120 ? "CON INTERNET" :
+        segSinReporte <= 600 ? "INTERMITENTE" : "SIN INTERNET";
+
+      const stateEl = document.getElementById("conn-kpi-state");
+      stateEl.textContent = estadoTxt;
+      stateEl.style.color =
+        segSinReporte <= 120 ? "var(--ok)" :
+        segSinReporte <= 600 ? "var(--warn)" : "var(--err)";
+
+      document.getElementById("conn-kpi-since").textContent =
+        segSinReporte > 600
+          ? `Desconectado hace ${formatearSegundosHumanos(segSinReporte)} (último: ${formatearFechaCDMX(kpi.ultimo_reporte_local)})`
+          : `Último latido: ${formatearFechaCDMX(kpi.ultimo_reporte_local)} (hace ${formatearSegundosHumanos(segSinReporte)})`;
+
+      document.getElementById("conn-hint-state").textContent =
+        segSinReporte > 600
+          ? "El Arduino guarda hasta 100 eventos en RAM y los subirá al reconectarse."
+          : segSinReporte > 120
+            ? "Dentro de ventana de muestreo (5 min) o reintentando enlace Wi-Fi."
+            : "Comunicación HTTPS/TLS activa extremo a extremo con Supabase.";
+
+      const hoyCdmx = obtenerHoyCDMX(0);
+      const rangoIncluyeActual = !fechaHasta || fechaHasta >= hoyCdmx;
+      const hayCaidaEnCurso = segSinReporte > 600 && rangoIncluyeActual;
+
+      const filasRender = [];
+      if (hayCaidaEnCurso) {
+        filasRender.push({
+          inicio_offline_local: kpi.ultimo_reporte_local,
+          fin_online_local: null,
+          duracion_offline_seg: segSinReporte,
+          origen_deteccion: "EN_CURSO",
+          en_curso: true
+        });
+      }
+      for (const inc of lista) {
+        filasRender.push({ ...inc, en_curso: false });
+      }
+
+      const totalIncidentes = filasRender.length;
+      const reconexionesCompletadas = lista.length;
+      const totalOfflineSeg = filasRender.reduce((acc, r) => acc + Math.max(0, Number(r.duracion_offline_seg || 0)), 0);
+      const maxOfflineSeg = filasRender.reduce((mx, r) => Math.max(mx, Number(r.duracion_offline_seg || 0)), 0);
+
+      const ventanaSeg = Math.max(1, diasObservados) * 86400;
+      const uptimeWanPct = 100 * (1 - Math.min(1, totalOfflineSeg / ventanaSeg));
+
+      document.getElementById("conn-kpi-uptime").textContent = `${numFmt3.format(uptimeWanPct)}%`;
+      document.getElementById("conn-kpi-count").textContent = hayCaidaEnCurso
+        ? `${totalIncidentes} caída(s) (${reconexionesCompletadas} reconectada(s) · 1 en curso)`
+        : `${reconexionesCompletadas} desconexión(es) con reconexión exitosa`;
+
+      document.getElementById("conn-kpi-total-off").textContent = formatearSegundosHumanos(totalOfflineSeg);
+      document.getElementById("conn-kpi-avg-off").textContent =
+        totalIncidentes > 0
+          ? `Promedio: ${formatearSegundosHumanos(totalOfflineSeg / totalIncidentes)} (${numFmt2.format(totalOfflineSeg)} s acumulados)`
+          : "Promedio por caída: 0 s";
+
+      document.getElementById("conn-kpi-max-off").textContent = formatearSegundosHumanos(maxOfflineSeg);
+      document.getElementById("conn-kpi-last-rec").textContent = ultimaReconexion
+        ? `Última reconexión: ${formatearFechaCDMX(ultimaReconexion.fin_online_local || ultimaReconexion.fin_online_utc)}`
+        : hayCaidaEnCurso
+          ? "Esperando reconexión del dispositivo…"
+          : "Sin caídas registradas en el periodo";
+
+      const connTbody = document.getElementById("conn-tbody");
+      connTbody.replaceChildren();
+
+      if (filasRender.length === 0) {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.scope = "row";
+        th.textContent = "Sin desconexiones";
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.textContent = "El dispositivo mantuvo conexión continua a Internet durante todo el periodo seleccionado.";
+        tr.append(th, td);
+        connTbody.appendChild(tr);
+        return;
+      }
+
+      for (const item of filasRender) {
+        const tr = document.createElement("tr");
+
+        const thInicio = document.createElement("th");
+        thInicio.scope = "row";
+        thInicio.textContent = formatearFechaCDMX(item.inicio_offline_local);
+
+        const tdFin = document.createElement("td");
+        tdFin.className = "mono-num";
+        tdFin.textContent = item.en_curso
+          ? "En curso (Aún sin Internet…)"
+          : formatearFechaCDMX(item.fin_online_local || item.fin_online_utc);
+
+        const dur = Math.max(0, Number(item.duracion_offline_seg || 0));
+        const tdDur = document.createElement("td");
+        tdDur.className = "mono-num";
+        if (item.en_curso) tdDur.id = "conn-active-dur-cell";
+        tdDur.textContent = `${formatearSegundosHumanos(dur)} (${numFmt2.format(dur)} s)`;
+
+        const tdOrigen = document.createElement("td");
+        const bOrigen = document.createElement("span");
+        if (item.en_curso) {
+          bOrigen.className = "badge err";
+          bOrigen.textContent = "✕ SIN INTERNET (ACTIVO)";
+        } else if (item.origen_deteccion === "EDGE_COLA_RAM") {
+          bOrigen.className = "badge ok";
+          bOrigen.textContent = "✓ RECONECTADO · EDGE RAM";
+        } else {
+          bOrigen.className = "badge warn";
+          bOrigen.textContent = "✓ RECONECTADO · BRECHA CLOUD";
+        }
+        tdOrigen.appendChild(bOrigen);
+
+        const tdDiag = document.createElement("td");
+        tdDiag.textContent = diagnosticoIncidenteRed(item);
+
+        tr.append(thInicio, tdFin, tdDur, tdOrigen, tdDiag);
+        connTbody.appendChild(tr);
+      }
+    }
+
+    function renderizarTodo(kpi, diario, eventos, conectividad, esLive, origenCreds = "") {
+      estadoActual = { kpi, diario, eventos, conectividad: conectividad || [], esLive, origen: origenCreds };
 
       const modeBadge = document.getElementById("mode-badge");
       document.getElementById("mode-badge-text").textContent =
@@ -2577,11 +2927,65 @@
       }
 
       renderizarTablaEventos(eventos);
+      renderizarConectividad(kpi, conectividad, diasObservados, segSinReporte);
     }
 
-    function filtrarDatasetPorFechas(diarioRows, eventosRows) {
+    function derivarIncidentesConectividadFallback(muestraRows) {
+      if (!Array.isArray(muestraRows) || muestraRows.length === 0) return [];
+      const ordenados = [...muestraRows]
+        .filter((r) => r && r.created_at)
+        .sort((a, b) => {
+          const ta = new Date(a.created_at).getTime();
+          const tb = new Date(b.created_at).getTime();
+          return ta !== tb ? ta - tb : Number(a.id || 0) - Number(b.id || 0);
+        });
+
+      const incidentes = [];
+      for (let i = 0; i < ordenados.length; i++) {
+        const curr = ordenados[i];
+        const currMs = new Date(curr.created_at).getTime();
+        if (Number.isNaN(currMs)) continue;
+
+        if (curr.tipo_evento === "RECONEXION_RED") {
+          const dur = Math.max(0, Number(curr.duracion_seg || 0));
+          const inicioIso = new Date(currMs - dur * 1000).toISOString();
+          incidentes.push({
+            id: curr.id,
+            fecha: extraerFechaCDMX(curr.created_at),
+            inicio_offline_local: inicioIso,
+            fin_online_local: curr.created_at,
+            fin_online_utc: curr.created_at,
+            duracion_offline_seg: Number(dur.toFixed(2)),
+            origen_deteccion: "EDGE_COLA_RAM"
+          });
+        } else if (i > 0) {
+          const prev = ordenados[i - 1];
+          const prevMs = new Date(prev.created_at).getTime();
+          if (!Number.isNaN(prevMs)) {
+            const gapSeg = (currMs - prevMs) / 1000;
+            if (gapSeg > 600) {
+              incidentes.push({
+                id: curr.id,
+                fecha: extraerFechaCDMX(curr.created_at),
+                inicio_offline_local: prev.created_at,
+                fin_online_local: curr.created_at,
+                fin_online_utc: curr.created_at,
+                duracion_offline_seg: Number(gapSeg.toFixed(2)),
+                origen_deteccion: "BRECHA_CLOUD"
+              });
+            }
+          }
+        }
+      }
+
+      return incidentes.sort(
+        (a, b) => new Date(b.fin_online_utc).getTime() - new Date(a.fin_online_utc).getTime()
+      );
+    }
+
+    function filtrarDatasetPorFechas(diarioRows, eventosRows, conectividadRows = []) {
       if (!fechaDesde && !fechaHasta) {
-        return { diario: diarioRows, eventos: eventosRows };
+        return { diario: diarioRows, eventos: eventosRows, conectividad: conectividadRows };
       }
       const diarioFiltrado = (diarioRows || []).filter((d) => {
         if (fechaDesde && d.fecha < fechaDesde) return false;
@@ -2595,7 +2999,14 @@
         if (fechaHasta && fLocal > fechaHasta) return false;
         return true;
       });
-      return { diario: diarioFiltrado, eventos: eventosFiltrados };
+      const conectividadFiltrada = (conectividadRows || []).filter((inc) => {
+        const fLocal = inc.fecha || extraerFechaCDMX(inc.fin_online_utc || inc.fin_online_local);
+        if (!fLocal) return true;
+        if (fechaDesde && fLocal < fechaDesde) return false;
+        if (fechaHasta && fLocal > fechaHasta) return false;
+        return true;
+      });
+      return { diario: diarioFiltrado, eventos: eventosFiltrados, conectividad: conectividadFiltrada };
     }
 
     async function cargarDatos(silencioso = false) {
@@ -2608,9 +3019,9 @@
       try {
         if (modo !== "live") {
           const esc = ESCENARIOS_DEMO[modo] || ESCENARIOS_DEMO.demo_estable;
-          const filtradoDemo = filtrarDatasetPorFechas(esc.diario, esc.eventos);
+          const filtradoDemo = filtrarDatasetPorFechas(esc.diario, esc.eventos, esc.conectividad);
           syncMsg.textContent = "Escenario de prueba interactivo · Usa «Periodo» o «¿Qué proteges?» para evaluar decisiones.";
-          renderizarTodo(esc.kpi, filtradoDemo.diario, filtradoDemo.eventos, false);
+          renderizarTodo(esc.kpi, filtradoDemo.diario, filtradoDemo.eventos, filtradoDemo.conectividad, false);
           return;
         }
 
@@ -2618,8 +3029,8 @@
         if (!creds) {
           syncMsg.textContent = "Sin conexión configurada · Mostrando Demo Estable (pulsa «Conexión» para enlazar Supabase).";
           const esc = ESCENARIOS_DEMO.demo_estable;
-          const filtradoDemo = filtrarDatasetPorFechas(esc.diario, esc.eventos);
-          renderizarTodo(esc.kpi, filtradoDemo.diario, filtradoDemo.eventos, false);
+          const filtradoDemo = filtrarDatasetPorFechas(esc.diario, esc.eventos, esc.conectividad);
+          renderizarTodo(esc.kpi, filtradoDemo.diario, filtradoDemo.eventos, filtradoDemo.conectividad, false);
           return;
         }
 
@@ -2635,25 +3046,30 @@
 
         // Construir filtros PostgREST alineados a zona horaria America/Mexico_City (-06:00)
         let queryDiario = `${creds.url}/rest/v1/v_resumen_energia_diario?select=*&order=fecha.desc`;
-        let queryEventos = `${creds.url}/rest/v1/telemetria_energia_edge?select=created_at,tipo_evento,estado_red,duracion_seg&tipo_evento=neq.MUESTREO_OK&order=created_at.desc`;
+        let queryEventos = `${creds.url}/rest/v1/telemetria_energia_edge?select=created_at,tipo_evento,estado_red,duracion_seg&tipo_evento=in.(MICROCORTE,CORTE_BREVE,APAGON_PROLONGADO)&order=created_at.desc`;
+        let queryConectividad = `${creds.url}/rest/v1/v_incidentes_conectividad?select=*&order=fin_online_utc.desc`;
 
         if (fechaDesde) {
           queryDiario += `&fecha=gte.${encodeURIComponent(fechaDesde)}`;
           queryEventos += `&created_at=gte.${encodeURIComponent(`${fechaDesde}T00:00:00-06:00`)}`;
+          queryConectividad += `&fecha=gte.${encodeURIComponent(fechaDesde)}`;
         }
         if (fechaHasta) {
           queryDiario += `&fecha=lte.${encodeURIComponent(fechaHasta)}`;
           queryEventos += `&created_at=lte.${encodeURIComponent(`${fechaHasta}T23:59:59.999-06:00`)}`;
+          queryConectividad += `&fecha=lte.${encodeURIComponent(fechaHasta)}`;
         }
 
         queryDiario += (fechaDesde || fechaHasta) ? "&limit=365" : "&limit=30";
         queryEventos += (fechaDesde || fechaHasta) ? "&limit=200" : "&limit=50";
+        queryConectividad += (fechaDesde || fechaHasta) ? "&limit=200" : "&limit=50";
 
-        const [resKpi, resDiario, resEventos, resUltimo] = await Promise.all([
+        const [resKpi, resDiario, resEventos, resUltimo, resConn] = await Promise.all([
           fetch(`${creds.url}/rest/v1/v_kpis_energia_24h?select=*`, fetchOpts),
           fetch(queryDiario, fetchOpts),
           fetch(queryEventos, fetchOpts),
-          fetch(`${creds.url}/rest/v1/telemetria_energia_edge?select=id,created_at,tipo_evento,estado_red&order=id.desc&limit=1`, fetchOpts)
+          fetch(`${creds.url}/rest/v1/telemetria_energia_edge?select=id,created_at,tipo_evento,estado_red&order=id.desc&limit=1`, fetchOpts),
+          fetch(queryConectividad, fetchOpts)
         ]);
 
         if (!resKpi.ok || !resDiario.ok) {
@@ -2664,6 +3080,22 @@
         const diarioRows = await resDiario.json();
         const eventosRows = resEventos.ok ? await resEventos.json() : [];
         const ultimoRows = resUltimo.ok ? await resUltimo.json() : [];
+
+        let conectividadRows = [];
+        if (resConn.ok) {
+          conectividadRows = await resConn.json();
+        } else {
+          // Respaldo transparente en cliente si la vista v_incidentes_conectividad aún no se ha desplegado en Supabase
+          let queryFallback = `${creds.url}/rest/v1/telemetria_energia_edge?select=id,created_at,tipo_evento,duracion_seg&order=id.desc`;
+          if (fechaDesde) queryFallback += `&created_at=gte.${encodeURIComponent(`${fechaDesde}T00:00:00-06:00`)}`;
+          if (fechaHasta) queryFallback += `&created_at=lte.${encodeURIComponent(`${fechaHasta}T23:59:59.999-06:00`)}`;
+          queryFallback += "&limit=1000";
+          const resFallback = await fetch(queryFallback, fetchOpts);
+          if (resFallback.ok) {
+            const muestraRows = await resFallback.json();
+            conectividadRows = derivarIncidentesConectividadFallback(muestraRows);
+          }
+        }
 
         const kpi = { ...(kpiRows[0] || ESCENARIOS_DEMO.demo_estable.kpi) };
 
@@ -2680,14 +3112,14 @@
           }
         }
 
-        const filtradoLive = filtrarDatasetPorFechas(diarioRows, eventosRows);
-        renderizarTodo(kpi, filtradoLive.diario, filtradoLive.eventos, true, creds.origen);
+        const filtradoLive = filtrarDatasetPorFechas(diarioRows, eventosRows, conectividadRows);
+        renderizarTodo(kpi, filtradoLive.diario, filtradoLive.eventos, filtradoLive.conectividad, true, creds.origen);
         syncMsg.textContent = `En vivo · Último latido ID #${ultimoRows[0]?.id ?? "—"} · Sincronizado ${new Intl.DateTimeFormat("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date())}`;
       } catch (err) {
         syncMsg.textContent = `No se pudo conectar a Supabase (${err.message}). Revisa tu red o llave en «Conexión».`;
         const esc = ESCENARIOS_DEMO.demo_estable;
-        const filtradoDemo = filtrarDatasetPorFechas(esc.diario, esc.eventos);
-        renderizarTodo(esc.kpi, filtradoDemo.diario, filtradoDemo.eventos, false);
+        const filtradoDemo = filtrarDatasetPorFechas(esc.diario, esc.eventos, esc.conectividad);
+        renderizarTodo(esc.kpi, filtradoDemo.diario, filtradoDemo.eventos, filtradoDemo.conectividad, false);
       } finally {
         btnTxt.textContent = "Actualizar";
       }
@@ -2742,16 +3174,20 @@
       URL.revokeObjectURL(url);
     });
 
-    // Contador de edad del último latido en tiempo real segundo a segundo + refresco al volver a la pestaña
+    // Contador de edad del último latido y desconexión de Internet en tiempo real segundo a segundo
     function iniciarTickerSegundoASegundo() {
       if (liveTickerId) clearInterval(liveTickerId);
       liveTickerId = setInterval(() => {
         if (!estadoActual.kpi || !ultimoSyncEpochMs) return;
         const delta = Math.floor((Date.now() - ultimoSyncEpochMs) / 1000);
         const segActual = baseSegundosSinReporte + delta;
-        const fechaTexto = String(estadoActual.kpi.ultimo_reporte_local || "—").replace("T", " ").slice(0, 19);
+        const fechaTexto = formatearFechaCDMX(estadoActual.kpi.ultimo_reporte_local);
         document.getElementById("last-report-text").textContent =
           `Último latido: ${fechaTexto} (hace ${formatearSegundosHumanos(segActual)})`;
+        const ultimaRec = (estadoActual.conectividad && estadoActual.conectividad.length > 0)
+          ? estadoActual.conectividad[0]
+          : null;
+        actualizarBannerConectividadVivo(segActual, estadoActual.kpi.ultimo_reporte_local, ultimaRec);
       }, 1000);
     }
 

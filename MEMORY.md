@@ -1,7 +1,7 @@
 # Memoria Técnica y Estado del Proyecto (`MEMORY.md`)
 
 > **Proyecto:** Monitor de Energía Edge 24/7  
-> **Versión actual de Firmware:** `v2.1` | **Versión de Dashboard UI/UX:** `v2.2`  
+> **Versión actual de Firmware:** `v2.1` | **Versión de Dashboard UI/UX:** `v2.4`  
 > **Estado:** Operativo en vivo con Supabase, validado en hardware y preparado para despliegue continuo / CI.
 
 ---
@@ -28,6 +28,7 @@
   - `MICROCORTE`: Interrupciones breves `<= UMBRAL_MICROCORTE_SEG`.
   - `CORTE_BREVE`: Interrupciones intermedias entre microcorte y apagón prolongado.
   - `APAGON_PROLONGADO`: Cortes `>= UMBRAL_APAGON_PROLONGADO_SEG`.
+  - `RECONEXION_RED`: Evento silencioso de auditoría WAN (`estado_red = "ONLINE_RESTAURADO"`, `enviar_telegram = false`) encolado automáticamente cuando el Arduino recupera Internet tras haber permanecido desconectado `>= 10 s`, registrando el tiempo exacto offline sin mezclarlo con cortes eléctricos.
 - **Doble Perfil Operativo (`MODO_DIDACTICO`):**
   - `MODO_DIDACTICO = true` (Laboratorio/Demostración): Latido cada **`15 s`**, microcorte `<= 3.0 s`, apagón prolongado `>= 10.0 s`.
   - `MODO_DIDACTICO = false` (Producción 24/7): Latido cada **`5 min` (`300,000 ms`, 288 latidos/día)**, microcorte `<= 5.0 s`, apagón prolongado `>= 60.0 s`.
@@ -42,15 +43,16 @@
 - **Base de Datos (Supabase / PostgreSQL):**
   - **Tabla `public.telemetria_energia_edge`:** Almacena `id`, `created_at` (`timestamptz`), `tipo_evento`, `estado_red` y `duracion_seg` (`numeric(10,2)`), optimizada con el índice compuesto `idx_telemetria_created_tipo (created_at DESC, tipo_evento)`.
   - **Tabla `public.monitor_estado_alerta`:** Registro singleton (`CHECK (id = 1)`) con bandera `offline_notificado` para control anti-spam de alertas de desconexión.
-  - **Vista `public.v_resumen_energia_diario`:** Agrega métricas por día en zona horaria `America/Mexico_City`, calculando conteos por severidad, segundos acumulados sin luz, promedio/máximo de corte, `uptime_diario_pct` (base `86,400 s`) y `latidos_ok` (`security_invoker = true`).
-  - **Vista `public.v_kpis_energia_24h`:** Expone estado en vivo (`EN_LINEA` vs `SIN_SENAL` si supera `600 s`), cortes acumulados, duración promedio y Uptime porcentual de las últimas 24 horas (`security_invoker = true`).
+  - **Vista `public.v_resumen_energia_diario`:** Agrega métricas por día en zona horaria `America/Mexico_City`, aislando explícitamente los cortes eléctricos (`MICROCORTE`, `CORTE_BREVE`, `APAGON_PROLONGADO`) para el cálculo de `tiempo_sin_luz_seg` y `uptime_diario_pct` (base `86,400 s`), y contabilizando por separado `reconexiones_red` y `tiempo_sin_internet_edge_seg` (`security_invoker = true`).
+  - **Vista `public.v_kpis_energia_24h`:** Expone estado en vivo (`EN_LINEA` vs `SIN_SENAL` si supera `600 s`), cortes eléctricos acumulados, duración promedio y Uptime eléctrico porcentual de las últimas 24 horas (`security_invoker = true`).
+  - **Vista `public.v_incidentes_conectividad`:** Unifica reconexiones cronometradas en el borde (`EDGE_COLA_RAM` vía `RECONEXION_RED`) y silencios en la nube `> 600 s` (`BRECHA_CLOUD` vía función ventana `LAG(created_at)`) con marcas `inicio_offline_local`, `fin_online_local` y `duracion_offline_seg` en `America/Mexico_City` (`security_invoker = true`).
 - **Vigilancia Activa Serverless (`pg_cron` + `pg_net`):**
   - Job `vigilar-arduino-offline` ejecutado cada `5 minutos` (`*/5 * * * *`) que invoca `public.verificar_arduino_offline()`.
   - Si transcurren **`> 10 minutos`** sin recibir latidos del Arduino, dispara automáticamente un `net.http_post` a **Telegram** advirtiendo que el nodo quedó **fuera de línea** (con *cooldown* anti-spam de `30 min`), y al volver a estar `EN_LINEA` rearma silenciosamente `offline_notificado = false` sin generar spam adicional.
 - **Política Estricta Anti-Spam desde el Borde:** El firmware no envía ningún mensaje en `setup()` ni en `MUESTREO_OK`; notifica a **Telegram** única y exclusivamente cuando ocurre un **corte eléctrico real (`>= 0.50 s`)** respetando un enfriamiento (*cooldown*) de `10 s`.
-- **Centro Web de Decisiones UI/UX (`dashboard/monitor_energia_edge.html` `v2.2`):**
-  - Diseñado con revelación progresiva (*Resumen Operativo*, *OKRs y Confiabilidad*, *Bitácora SLA* y *Vista Completa*), iconografía 100% SVG, tipografía `Fira Sans` + `Fira Code` (`tabular-nums`), soporte Claro/Oscuro OLED WCAG AA y auto-actualización en vivo (`5 s` / `15 s` / `60 s` / `Pausado`) sin caché (`cache: "no-store"`).
-  - Calcula en tiempo real cumplimiento de **`OKR 1..3`**, **`Uptime 24h`**, **Colchón SLA (*Error Budget* `432 s/día`)**, **`MTBF`**, **`MTTR` + Corte Máximo**, distribución por severidad, **Bullet Charts con línea meta `99.5%`**, exportación `.csv` y recomendaciones paso a paso según perfil (*Cadena de Frío*, *Homelab / IT*, *Hogar Crítico*).
+- **Centro Web de Decisiones UI/UX (`dashboard/monitor_energia_edge.html` `v2.4`):**
+  - Diseñado con revelación progresiva (*Resumen Operativo*, *OKRs y Confiabilidad*, *Conectividad e Internet*, *Bitácora SLA* y *Vista Completa*), filtro por rango de fechas `Desde` / `Hasta` en zona `America/Mexico_City`, franja en vivo de estado WAN tri-estado con cronómetro segundo a segundo, iconografía 100% SVG, tipografía `Fira Sans` + `Fira Code` (`tabular-nums`), soporte Claro/Oscuro OLED WCAG AA y auto-actualización sin caché (`cache: "no-store"`).
+  - Calcula en tiempo real cumplimiento de **`OKR 1..3`**, **`Uptime Eléctrico 24h`**, **`Disponibilidad Internet (WAN)` + tiempos desconectado/reconexiones** (con respaldo automático en cliente si aún no se despliega `v_incidentes_conectividad`), **Colchón SLA (*Error Budget* `432 s/día`)**, **`MTBF`**, **`MTTR` + Corte Máximo**, distribución por severidad, **Bullet Charts con línea meta `99.5%`**, exportación `.csv` y recomendaciones paso a paso según perfil (*Cadena de Frío*, *Homelab / IT*, *Hogar Crítico*).
   - Credenciales locales aisladas mediante `dashboard/supabase_config.local.js` (protegido en `.gitignore`) y plantilla pública `dashboard/supabase_config.example.js`.
 
 ---

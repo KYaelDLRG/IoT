@@ -116,6 +116,8 @@ volatile unsigned long tUltimoISR   = 0;
 bool alarmaSilenciada               = false;
 bool estadoZumbador                 = false;
 bool wdtActivo                      = false;
+bool sinInternetActivo              = false;
+unsigned long tInicioSinInternetMs  = 0;
 unsigned long tUltimoLatido         = 0;
 unsigned long tUltimoBeep           = 0;
 unsigned long tUltimoIntentoWiFi    = 0;
@@ -124,6 +126,8 @@ unsigned long tArranqueMs           = 0;
 uint32_t cortesAcumuladosSesion     = 0;
 float tiempoSinLuzSesionSeg         = 0.0f;
 uint8_t fallosConsecutivosRed       = 0;
+
+const float DURACION_MIN_OFFLINE_SEG = 10.0f; // Registrar RECONEXION_RED si estuvo >= 10 s sin Internet
 
 // ============================================================================
 // 5. PROTOTIPOS DE FUNCIONES
@@ -134,6 +138,7 @@ void mostrarIcono(const uint8_t icono[8][12]);
 bool encolarEvento(const char* tipo, const char* estado, float duracion, bool notificarTG);
 bool conectarWiFi();
 void sincronizarNTP();
+void marcarInicioSinInternet();
 bool enviarSupabase(const EventoEnergia& ev);
 bool enviarTelegramCorte(const EventoEnergia& ev);
 void procesarColaOffline();
@@ -202,6 +207,8 @@ void setup() {
   // Conectar Wi-Fi + NTP ANTES de activar el Watchdog (evita bucles de reset al arrancar)
   if (conectarWiFi()) {
     sincronizarNTP();
+  } else {
+    marcarInicioSinInternet();
   }
 
   // Iniciar Hardware Watchdog Timer (~5.5 s en Renesas RA4M1)
@@ -351,9 +358,10 @@ bool encolarEvento(const char* tipo, const char* estado, float duracion, bool no
   }
   colaEventos[colaFin].uptime_pct = uptimeSesion;
 
-  // Blindaje extra: prohibido enviar MUESTREO_OK a Telegram bajo cualquier circunstancia
-  bool esMuestreo = (strcmp(tipo, "MUESTREO_OK") == 0);
-  colaEventos[colaFin].enviar_telegram = (!esMuestreo && notificarTG);
+  // Blindaje extra: solo cortes eléctricos reales pueden enviarse a Telegram (jamás MUESTREO_OK ni RECONEXION_RED)
+  bool esEventoSilencioso = (strcmp(tipo, "MUESTREO_OK") == 0) ||
+                            (strcmp(tipo, "RECONEXION_RED") == 0);
+  colaEventos[colaFin].enviar_telegram = (!esEventoSilencioso && notificarTG);
 
   colaFin = (colaFin + 1) % CAPACIDAD_COLA;
   colaCount++;
@@ -401,11 +409,22 @@ void sincronizarNTP() {
   }
 }
 
-void procesarColaOffline() {
-  if (colaCount == 0 || corteActivoISR) return;
+void marcarInicioSinInternet() {
+  if (!sinInternetActivo) {
+    sinInternetActivo = true;
+    tInicioSinInternetMs = millis();
+    if (!corteActivoISR) {
+      mostrarIcono(ICONO_OFFLINE);
+    }
+    Serial.println(F("[WAN] Sin Internet detectado. Cronometrando tiempo desconectado..."));
+  }
+}
 
+void procesarColaOffline() {
+  // Vigilar caída de enlace Wi-Fi / DHCP incluso si la cola aún está vacía
   if (WiFi.status() != WL_CONNECTED || WiFi.localIP() == IPAddress(0, 0, 0, 0)) {
-    if (millis() - tUltimoIntentoWiFi >= 15000UL) {
+    marcarInicioSinInternet();
+    if (!corteActivoISR && (millis() - tUltimoIntentoWiFi >= 15000UL)) {
       tUltimoIntentoWiFi = millis();
       if (conectarWiFi()) {
         sincronizarNTP();
@@ -414,12 +433,34 @@ void procesarColaOffline() {
     return;
   }
 
+  if (colaCount == 0 || corteActivoISR) return;
+
   EventoEnergia& ev = colaEventos[colaInicio];
   bool okSupa = enviarSupabase(ev);
 
   if (okSupa) {
+    // Si venía de estar sin Internet, calcular tiempo exacto desconectado y encolar RECONEXION_RED (silencioso en Telegram)
+    if (sinInternetActivo) {
+      unsigned long ahoraRec = millis();
+      float segOffline = (ahoraRec >= tInicioSinInternetMs)
+                           ? ((ahoraRec - tInicioSinInternetMs) / 1000.0f)
+                           : 0.0f;
+      sinInternetActivo = false;
+      tInicioSinInternetMs = 0;
+      if (!corteActivoISR) mostrarIcono(ICONO_OK);
+
+      if (segOffline >= DURACION_MIN_OFFLINE_SEG) {
+        Serial.print(F("[WAN] Internet restaurado tras "));
+        Serial.print(segOffline, 2);
+        Serial.println(F(" s desconectado. Registrando RECONEXION_RED."));
+        encolarEvento("RECONEXION_RED", "ONLINE_RESTAURADO", segOffline, false);
+      }
+    }
+
     // Solo notifica a Telegram si el evento es un CORTE ELÉCTRICO REAL marcado
-    if (ev.enviar_telegram && strcmp(ev.tipo_evento, "MUESTREO_OK") != 0) {
+    if (ev.enviar_telegram &&
+        strcmp(ev.tipo_evento, "MUESTREO_OK") != 0 &&
+        strcmp(ev.tipo_evento, "RECONEXION_RED") != 0) {
       enviarTelegramCorte(ev);
       ev.enviar_telegram = false;  // Garantiza 1 solo envío máximo por evento
     }
@@ -427,6 +468,7 @@ void procesarColaOffline() {
     colaCount--;
     fallosConsecutivosRed = 0;
   } else {
+    marcarInicioSinInternet();
     fallosConsecutivosRed++;
     Serial.print(F("[RED] Fallo consecutivo #"));
     Serial.println(fallosConsecutivosRed);
@@ -505,8 +547,9 @@ bool enviarSupabase(const EventoEnergia& ev) {
 }
 
 bool enviarTelegramCorte(const EventoEnergia& ev) {
-  // Doble guardia: jamás enviar nada que no sea un corte real
-  if (strcmp(ev.tipo_evento, "MUESTREO_OK") == 0) return false;
+  // Doble guardia: jamás enviar nada que no sea un corte eléctrico real
+  if (strcmp(ev.tipo_evento, "MUESTREO_OK") == 0 ||
+      strcmp(ev.tipo_evento, "RECONEXION_RED") == 0) return false;
 
   refrescarWatchdog();
   if (!sslClient.connect(TG_HOST, 443)) {

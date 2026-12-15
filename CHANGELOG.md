@@ -16,10 +16,20 @@
 | **`v2.0.0`** | Semana 3 (Días 11–14) | Cliente TLS `WiFiSSLClient` hacia Supabase/Telegram, matriz `8x12` y eliminación total de `String`. | [`docs/evidencias/README.md`](docs/evidencias/README.md) (`04_telegram_alertas_tiempo_real.png`, `06_serial_monitor_cola_wdt.png`) |
 | **`v2.1.0`** | Semana 3–4 (Días 15–18) | Cola circular offline (`100` eventos), `WDT 5.5 s`, vistas `America/Mexico_City`, watchdog `pg_cron` y CI/CD. | [`cloud/supabase_schema.sql`](cloud/supabase_schema.sql), [`.github/workflows/arduino-ci.yml`](.github/workflows/arduino-ci.yml) y `05_supabase_telemetria_y_vistas.png` |
 | **`v2.2.0`** | Semana 4 (Días 19–20) | Rediseño experto UI/UX del **Centro Web de Decisiones (`monitor_energia_edge.html`)** con OKRs, KPIs (`MTBF`/`MTTR`/`Error Budget`), filtro temporal `Desde/Hasta` en zona CDMX, polling en vivo sin caché y política anti-spam en Telegram. | [`dashboard/monitor_energia_edge.html`](dashboard/monitor_energia_edge.html), [`dashboard/README.md`](dashboard/README.md), prueba `PV-07` y `07_dashboard_okr_decisiones.png` |
+| **`v2.4.0`** | Semana 4 (Día 21) | Rastreo extremo a extremo de **desconexiones de Internet, reconexiones (`RECONEXION_RED`) y tiempos offline** en firmware, vista `v_incidentes_conectividad` en Supabase y pestaña/franja WAN en vivo en Dashboard `v2.4`. | [`monitor_energia_v2_1.ino`](firmware/monitor_energia_v2_1/monitor_energia_v2_1.ino), [`supabase_schema.sql`](cloud/supabase_schema.sql) y [`monitor_energia_edge.html`](dashboard/monitor_energia_edge.html) |
 
 ---
 
-## [`v2.2.0`] — Semana 4 (Diciembre 2026): Centro Web de Decisiones UI/UX (OKRs & KPIs) y Sincronización en Vivo (Actual)
+## [`v2.4.0`] — Semana 4 (Diciembre 2026): Rastreo de Conectividad WAN, Reconexiones y Tiempos Desconectado (Actual)
+
+### Actividades y Decisiones Técnicas Implementadas
+- `feat(firmware)`: Incorporación de cronometraje determinista de pérdida de Internet (`sinInternetActivo`, `tInicioSinInternetMs`, `marcarInicioSinInternet()`) en [`monitor_energia_v2_1.ino`](firmware/monitor_energia_v2_1/monitor_energia_v2_1.ino). Al recuperar enlace con Supabase tras una caída `>= 10 s`, el Arduino encola `RECONEXION_RED` (`estado_red = "ONLINE_RESTAURADO"`, `duracion_seg = segOffline`, `enviar_telegram = false`) sin enviar mensajes a Telegram ni usar memoria dinámica.
+- `feat(cloud)`: Creación de la vista [`public.v_incidentes_conectividad`](cloud/supabase_schema.sql) (`WITH (security_invoker = true)`) en zona horaria `America/Mexico_City`, combinando eventos `RECONEXION_RED` (`EDGE_COLA_RAM`) y silencios `> 600 s` detectados mediante `LAG(created_at)` (`BRECHA_CLOUD`), además de aislar explícitamente los cortes eléctricos (`IN ('MICROCORTE', 'CORTE_BREVE', 'APAGON_PROLONGADO')`) en `v_resumen_energia_diario` y `v_kpis_energia_24h` para que las caídas de Wi-Fi nunca afecten el `% Uptime` eléctrico.
+- `feat(dashboard)`: Actualización de [`monitor_energia_edge.html`](dashboard/monitor_energia_edge.html) a `v2.4` con franja superior en vivo (`#wan-live-strip`) tri-estado (`CON INTERNET`, `INTERMITENCIA`, `SIN INTERNET`) actualizada segundo a segundo, nueva pestaña **«Conectividad e Internet»** con 4 KPIs WAN (`Estado Actual`, `Disponibilidad WAN %`, `Tiempo Total Desconectado`, `Desconexión Más Larga`), tabla cronológica de caídas/reconexiones integrada al filtro `Desde`–`Hasta` y respaldo transparente en cliente cuando la vista SQL aún no ha sido ejecutada.
+
+---
+
+## [`v2.2.0`] — Semana 4 (Diciembre 2026): Centro Web de Decisiones UI/UX (OKRs & KPIs) y Sincronización en Vivo
 
 ### Actividades y Decisiones Técnicas Implementadas
 - `feat(dashboard)`: Evolución de [`dashboard/monitor_energia_edge.html`](dashboard/monitor_energia_edge.html) a un **Centro de Decisiones centrado en el usuario** bajo estándares WCAG AA (`ui-ux-pro-max` + `web-design-guidelines`): anillo SVG de continuidad 24h, chips táctiles (`44×44 px`, 100% SVG sin emojis) por perfil (*Cadena de Frío*, *Homelab / IT*, *Hogar Crítico*), revelación progresiva por pestañas sincronizadas en URL (`?vista=...&perfil=...`), glosario interactivo con `popover` nativo, *Bullet Charts* con línea meta `99.500%`, filtros de severidad y exportación `.csv`.

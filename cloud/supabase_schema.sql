@@ -44,40 +44,62 @@ ON CONFLICT (id) DO NOTHING;
 -- 3. VISTAS ANALÍTICAS (ZONA HORARIA: America/Mexico_City)
 -- ----------------------------------------------------------------------------
 
--- 3.1 Resumen diario: Uptime real (sobre 86,400 s), conteo y duración de cortes
+-- 3.1 Resumen diario: Uptime eléctrico real (sobre 86,400 s), cortes AC y caídas de Internet (WAN)
 CREATE OR REPLACE VIEW public.v_resumen_energia_diario
 WITH (security_invoker = true) AS
 SELECT
   DATE(created_at AT TIME ZONE 'America/Mexico_City') AS fecha,
 
-  -- Conteo total y desglose por severidad
-  COUNT(*) FILTER (WHERE tipo_evento <> 'MUESTREO_OK') AS total_cortes,
+  -- Conteo total y desglose por severidad (EXCLUSIVAMENTE cortes eléctricos AC)
+  COUNT(*) FILTER (
+    WHERE tipo_evento IN ('MICROCORTE', 'CORTE_BREVE', 'APAGON_PROLONGADO')
+  ) AS total_cortes,
   COUNT(*) FILTER (WHERE tipo_evento = 'MICROCORTE') AS microcortes,
   COUNT(*) FILTER (WHERE tipo_evento = 'CORTE_BREVE') AS cortes_breves,
   COUNT(*) FILTER (WHERE tipo_evento = 'APAGON_PROLONGADO') AS apagones_prolongados,
 
-  -- Tiempos de interrupción (en segundos)
+  -- Tiempos de interrupción eléctrica AC (en segundos)
   ROUND(
-    COALESCE(SUM(duracion_seg) FILTER (WHERE tipo_evento <> 'MUESTREO_OK'), 0)::numeric,
+    COALESCE(
+      SUM(duracion_seg) FILTER (
+        WHERE tipo_evento IN ('MICROCORTE', 'CORTE_BREVE', 'APAGON_PROLONGADO')
+      ),
+      0
+    )::numeric,
     2
   ) AS tiempo_sin_luz_seg,
 
   ROUND(
-    COALESCE(AVG(duracion_seg) FILTER (WHERE tipo_evento <> 'MUESTREO_OK'), 0)::numeric,
+    COALESCE(
+      AVG(duracion_seg) FILTER (
+        WHERE tipo_evento IN ('MICROCORTE', 'CORTE_BREVE', 'APAGON_PROLONGADO')
+      ),
+      0
+    )::numeric,
     2
   ) AS duracion_promedio_seg,
 
   ROUND(
-    COALESCE(MAX(duracion_seg) FILTER (WHERE tipo_evento <> 'MUESTREO_OK'), 0)::numeric,
+    COALESCE(
+      MAX(duracion_seg) FILTER (
+        WHERE tipo_evento IN ('MICROCORTE', 'CORTE_BREVE', 'APAGON_PROLONGADO')
+      ),
+      0
+    )::numeric,
     2
   ) AS duracion_max_seg,
 
-  -- Uptime real del día basado en 86,400 segundos (24 h)
+  -- Uptime eléctrico real del día basado en 86,400 segundos (24 h)
   ROUND(
     (
       100.0 * (
         1.0 - LEAST(
-          COALESCE(SUM(duracion_seg) FILTER (WHERE tipo_evento <> 'MUESTREO_OK'), 0),
+          COALESCE(
+            SUM(duracion_seg) FILTER (
+              WHERE tipo_evento IN ('MICROCORTE', 'CORTE_BREVE', 'APAGON_PROLONGADO')
+            ),
+            0
+          ),
           86400.0
         ) / 86400.0
       )
@@ -85,13 +107,18 @@ SELECT
     3
   ) AS uptime_diario_pct,
 
-  -- Latidos recibidos (salud de conectividad del Arduino)
-  COUNT(*) FILTER (WHERE tipo_evento = 'MUESTREO_OK') AS latidos_ok
+  -- Latidos recibidos y eventos de reconexión de Internet reportados por el borde
+  COUNT(*) FILTER (WHERE tipo_evento = 'MUESTREO_OK') AS latidos_ok,
+  COUNT(*) FILTER (WHERE tipo_evento = 'RECONEXION_RED') AS reconexiones_red,
+  ROUND(
+    COALESCE(SUM(duracion_seg) FILTER (WHERE tipo_evento = 'RECONEXION_RED'), 0)::numeric,
+    2
+  ) AS tiempo_sin_internet_edge_seg
 FROM public.telemetria_energia_edge
 GROUP BY DATE(created_at AT TIME ZONE 'America/Mexico_City')
 ORDER BY fecha DESC;
 
--- 3.2 KPIs en vivo y últimas 24 horas
+-- 3.2 KPIs en vivo y últimas 24 horas (separando cortes eléctricos de reconexiones WAN)
 CREATE OR REPLACE VIEW public.v_kpis_energia_24h
 WITH (security_invoker = true) AS
 WITH ultimo_registro AS (
@@ -106,16 +133,28 @@ WITH ultimo_registro AS (
 ),
 metricas_24h AS (
   SELECT
-    COUNT(*) FILTER (WHERE tipo_evento <> 'MUESTREO_OK') AS cortes_24h,
+    COUNT(*) FILTER (
+      WHERE tipo_evento IN ('MICROCORTE', 'CORTE_BREVE', 'APAGON_PROLONGADO')
+    ) AS cortes_24h,
     ROUND(
-      COALESCE(AVG(duracion_seg) FILTER (WHERE tipo_evento <> 'MUESTREO_OK'), 0)::numeric,
+      COALESCE(
+        AVG(duracion_seg) FILTER (
+          WHERE tipo_evento IN ('MICROCORTE', 'CORTE_BREVE', 'APAGON_PROLONGADO')
+        ),
+        0
+      )::numeric,
       2
     ) AS duracion_promedio_24h_seg,
     ROUND(
       (
         100.0 * (
           1.0 - LEAST(
-            COALESCE(SUM(duracion_seg) FILTER (WHERE tipo_evento <> 'MUESTREO_OK'), 0),
+            COALESCE(
+              SUM(duracion_seg) FILTER (
+                WHERE tipo_evento IN ('MICROCORTE', 'CORTE_BREVE', 'APAGON_PROLONGADO')
+              ),
+              0
+            ),
             86400.0
           ) / 86400.0
         )
@@ -140,9 +179,62 @@ SELECT
 FROM ultimo_registro u
 CROSS JOIN metricas_24h m;
 
+-- 3.3 Historial de Incidentes de Conectividad / Internet (Reconexiones Edge + Brechas Cloud > 10 min)
+CREATE OR REPLACE VIEW public.v_incidentes_conectividad
+WITH (security_invoker = true) AS
+WITH secuencia AS (
+  SELECT
+    id,
+    created_at,
+    tipo_evento,
+    duracion_seg,
+    LAG(created_at) OVER (ORDER BY created_at ASC, id ASC) AS prev_created_at
+  FROM public.telemetria_energia_edge
+),
+incidentes AS (
+  -- A) Reconexiones cronometradas directamente por el Arduino en el borde (>= 10 s sin Internet)
+  SELECT
+    id,
+    DATE(created_at AT TIME ZONE 'America/Mexico_City') AS fecha,
+    (created_at - make_interval(secs => duracion_seg::double precision)) AT TIME ZONE 'America/Mexico_City' AS inicio_offline_local,
+    created_at AT TIME ZONE 'America/Mexico_City' AS fin_online_local,
+    created_at AS fin_online_utc,
+    ROUND(duracion_seg::numeric, 2) AS duracion_offline_seg,
+    'EDGE_COLA_RAM'::text AS origen_deteccion
+  FROM secuencia
+  WHERE tipo_evento = 'RECONEXION_RED'
+
+  UNION ALL
+
+  -- B) Silencios prolongados detectados en la nube (> 600 s entre reportes consecutivos)
+  SELECT
+    id,
+    DATE(created_at AT TIME ZONE 'America/Mexico_City') AS fecha,
+    prev_created_at AT TIME ZONE 'America/Mexico_City' AS inicio_offline_local,
+    created_at AT TIME ZONE 'America/Mexico_City' AS fin_online_local,
+    created_at AS fin_online_utc,
+    ROUND(EXTRACT(EPOCH FROM (created_at - prev_created_at))::numeric, 2) AS duracion_offline_seg,
+    'BRECHA_CLOUD'::text AS origen_deteccion
+  FROM secuencia
+  WHERE prev_created_at IS NOT NULL
+    AND EXTRACT(EPOCH FROM (created_at - prev_created_at)) > 600
+    AND tipo_evento <> 'RECONEXION_RED'
+)
+SELECT
+  id,
+  fecha,
+  inicio_offline_local,
+  fin_online_local,
+  fin_online_utc,
+  duracion_offline_seg,
+  origen_deteccion
+FROM incidentes
+ORDER BY fin_online_utc DESC;
+
 -- Permisos de lectura para API REST (anon / authenticated)
 GRANT SELECT ON public.v_resumen_energia_diario TO anon, authenticated;
 GRANT SELECT ON public.v_kpis_energia_24h TO anon, authenticated;
+GRANT SELECT ON public.v_incidentes_conectividad TO anon, authenticated;
 
 -- ----------------------------------------------------------------------------
 -- 4. FUNCIÓN DE VIGILANCIA OFFLINE + ALERTA A TELEGRAM (POLÍTICA ANTI-SPAM)
