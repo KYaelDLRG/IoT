@@ -1,7 +1,7 @@
 # Memoria Técnica y Estado del Proyecto (`MEMORY.md`)
 
 > **Proyecto:** Monitor de Energía Edge 24/7  
-> **Versión actual de Firmware:** `v2.1` | **Versión de Dashboard UI/UX:** `v2.4`  
+> **Versión actual de Firmware:** `v2.1` | **Versión de Dashboard UI/UX:** `v3.0` (Consola Operativa Condensada)  
 > **Estado:** Operativo en vivo con Supabase, validado en hardware y preparado para despliegue continuo / CI.
 
 ---
@@ -50,9 +50,9 @@
   - Job `vigilar-arduino-offline` ejecutado cada `5 minutos` (`*/5 * * * *`) que invoca `public.verificar_arduino_offline()`.
   - Si transcurren **`> 10 minutos`** sin recibir latidos del Arduino, dispara automáticamente un `net.http_post` a **Telegram** advirtiendo que el nodo quedó **fuera de línea** (con *cooldown* anti-spam de `30 min`), y al volver a estar `EN_LINEA` rearma silenciosamente `offline_notificado = false` sin generar spam adicional.
 - **Política Estricta Anti-Spam desde el Borde:** El firmware no envía ningún mensaje en `setup()` ni en `MUESTREO_OK`; notifica a **Telegram** única y exclusivamente cuando ocurre un **corte eléctrico real (`>= 0.50 s`)** respetando un enfriamiento (*cooldown*) de `10 s`.
-- **Centro Web de Decisiones UI/UX (`dashboard/monitor_energia_edge.html` `v2.4`):**
-  - Diseñado con revelación progresiva (*Resumen Operativo*, *OKRs y Confiabilidad*, *Conectividad e Internet*, *Bitácora SLA* y *Vista Completa*), filtro por rango de fechas `Desde` / `Hasta` en zona `America/Mexico_City`, franja en vivo de estado WAN tri-estado con cronómetro segundo a segundo, iconografía 100% SVG, tipografía `Fira Sans` + `Fira Code` (`tabular-nums`), soporte Claro/Oscuro OLED WCAG AA y auto-actualización sin caché (`cache: "no-store"`).
-  - Calcula en tiempo real cumplimiento de **`OKR 1..3`**, **`Uptime Eléctrico 24h`**, **`Disponibilidad Internet (WAN)` + tiempos desconectado/reconexiones** (con respaldo automático en cliente si aún no se despliega `v_incidentes_conectividad`), **Colchón SLA (*Error Budget* `432 s/día`)**, **`MTBF`**, **`MTTR` + Corte Máximo**, distribución por severidad, **Bullet Charts con línea meta `99.5%`**, exportación `.csv` y recomendaciones paso a paso según perfil (*Cadena de Frío*, *Homelab / IT*, *Hogar Crítico*).
+- **Consola Web Operativa Condensada y Multi-Gráfico (`dashboard/monitor_energia_edge.html` `v3.0`):**
+  - Rediseñada aplicando [`frontend-design`](.agent/skills/frontend-design/SKILL.md), [`kpi-dashboard-design`](.agent/skills/kpi-dashboard-design/SKILL.md), [`data-visualization`](.agent/skills/data-visualization/SKILL.md), [`ui-ux-pro-max`](.agent/skills/ui-ux-pro-max/SKILL.md) (`--density 9`) y *Modern Web Guidance* (`content-first-noise-reduction`, `sortable-table`).
+  - Integra en una sola pantalla de alta densidad (con selector `Condensada` / `Cómoda`): cockpit compacto con semáforo dual en vivo (`AC 127V` + `Internet WAN` segundo a segundo), filtro temporal `Desde`–`Hasta` en zona `America/Mexico_City`, **cinta de 8 KPIs con micro-sparklines SVG** (`Uptime AC`, `Colchón SLA`, `Disponibilidad WAN`, `MTBF`, `MTTR + P50/P90/P95`, `Pico + UPS min`, `Severidad M/B/P`, `Salud Edge`), **matriz Bento de 5 gráficos SVG interactivos** (curva dual AC vs WAN, columnas apiladas diarias, mapa de calor horario `7×24 CDMX`, histograma de duraciones/percentiles y carril dual swimlane + `OKR 1..3`), **cross-filtering clicable** y **3 tablas ordenables (`aria-sort`)** con buscador instantáneo y exportación `.csv`.
   - Credenciales locales aisladas mediante `dashboard/supabase_config.local.js` (protegido en `.gitignore`) y plantilla pública `dashboard/supabase_config.example.js`.
 
 ---

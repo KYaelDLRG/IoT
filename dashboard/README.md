@@ -1,27 +1,33 @@
-# Dashboard Web UI/UX — Centro de Decisiones OKR & KPI (`dashboard/`)
+# Dashboard Web UI/UX — Consola Operativa Condensada (`dashboard/` · `v3.0`)
 
-Esta carpeta aloja **[`monitor_energia_edge.html`](monitor_energia_edge.html)** (`v2.4`), diseñado bajo los lineamientos expertos de **`ui-ux-pro-max`** y **`web-design-guidelines`** para ofrecer una experiencia **amigable en 3 segundos** para cualquier usuario y, al mismo tiempo, profundidad analítica completa para auditoría de ingeniería.
+Esta carpeta aloja **[`monitor_energia_edge.html`](monitor_energia_edge.html)** (`v3.0`), rediseñado como una **Consola Operativa SCADA / IoT de Alta Densidad** aplicando las skills líderes del ecosistema instaladas en [`.agent/skills/`](../.agent/skills/):
+- **[`frontend-design`](../.agent/skills/frontend-design/SKILL.md)** (`anthropics/skills`) — Identidad visual industrial intencional, jerarquía tipográfica limpia y eliminación de espacio desperdiciado.
+- **[`kpi-dashboard-design`](../.agent/skills/kpi-dashboard-design/SKILL.md)** (`wshobson/agents`) — Patrón *Real-Time Operations Center* con métricas condensadas, deltas contra SLA y *drill-down* interactivo.
+- **[`data-visualization`](../.agent/skills/data-visualization/SKILL.md)** (`anthropics/knowledge-work-plugins`) y **[`ui-ux-pro-max`](../.agent/skills/ui-ux-pro-max/SKILL.md)** (`--density 9`) — Selección rigurosa de gráficos, escalas honestas desde cero y codificación accesible más allá del color.
 
 ---
 
-## 1. Experiencia de Usuario (UX) y Arquitectura de Decisiones
+## 1. Arquitectura Visual Condensada y Catálogo Multi-Gráfico (`v3.0`)
 
-- **Respuesta en 3 Segundos (Hero Visual + Asistente Paso a Paso):**
-  - **Anillo SVG de Continuidad 24h y Colchón SLA (*Error Budget*):** Muestra de un vistazo el porcentaje de energía y cuántos segundos libres quedan hoy sobre el límite permitido de `432 s/día`.
-  - **Chips Táctiles de Perfil (`44×44 px` con iconografía SVG limpia, cero emojis):** Permite elegir con un clic **¿Qué proteges?** (*Cadena de Frío / Farmacia*, *Homelab / Servidores IT*, *Hogar / Equipos Críticos*) traduciendo los datos reales en pasos numerados claros.
-- **Filtrado Temporal por Rango de Fechas (`Desde` – `Hasta` + Atajos Rápidos):**
-  - Incluye chips táctiles de `44×44 px` (**`Hoy`**, **`Últimos 7 días`**, **`Últimos 30 días`**, **`Todo el historial`**) y selectores nativos `<input type="date">` (`Desde` / `Hasta`) con validación cruzada automática, sincronización en URL (`?desde=YYYY-MM-DD&hasta=YYYY-MM-DD`), consultas PostgREST alineadas a **`America/Mexico_City` (`-06:00`)** y exportación `.csv` nombrada con el periodo exacto auditado.
-- **Monitoreo de Conectividad e Internet (Desconexiones, Reconexiones y Tiempos Offline):**
-  - **Franja en vivo (`#wan-live-strip`) con ticker segundo a segundo:** Clasifica el enlace en tres estados (`✓ CON INTERNET <= 120 s`, `▲ INTERMITENCIA / REINTENTANDO 121–600 s`, `✕ FUERA DE LÍNEA / SIN INTERNET > 600 s`), mostrando el tiempo exacto desconectado en curso y la marca temporal de la última reconexión exitosa.
-  - **Aislamiento estricto Luz vs. Internet:** Los tiempos sin Internet (`RECONEXION_RED` cronometrados en RAM por el Arduino o brechas `> 10 min` en la nube) se contabilizan en su propio indicador de **Disponibilidad Internet (WAN)** sin distorsionar el `% Uptime` eléctrico ni generar spam en Telegram.
-- **Revelación Progresiva (*Progressive Disclosure* con Estado en URL `?vista=...&perfil=...`):**
-  1. `Resumen Operativo`: 6 KPIs clave con ayudas contextuales **`?` (`popover` nativo)** que explican `Uptime`, `Error Budget`, `MTBF` y `MTTR` en lenguaje cotidiano, más **Bullet Charts** con línea vertical de meta SLA (`99.500%`) y radiografía apilada por gravedad.
-  2. `OKRs y Confiabilidad`: Seguimiento visual de `OKR 1`, `OKR 2` y `OKR 3` con barras de progreso por *Key Result*.
-  3. `Conectividad e Internet`: 4 KPIs dedicados de red (`Estado Actual`, `Disponibilidad WAN %`, `Tiempo Total Desconectado`, `Desconexión Más Larga`) e historial cronológico de caídas y reconexiones (`v_incidentes_conectividad` con respaldo automático en cliente).
-  4. `Bitácora y Auditoría SLA`: Chips de filtrado rápido por severidad (`Todos`, `Microcortes`, `Cortes Breves`, `Apagones Prolongados`), tabla diaria responsiva (`@container`) y botón **«Exportar CSV»**.
-  5. `Vista Completa (Evaluación)`: Despliega todas las secciones simultáneamente para revisión académica o impresión.
-- **Accesibilidad WCAG AA y Control en Vivo:**
-  - Tipografía técnica **`Fira Sans` + `Fira Code`** (`tabular-nums`), contraste `>= 4.5:1` en modo Claro y Oscuro OLED, *Skip Link*, navegación por teclado (`ArrowLeft`/`ArrowRight` en pestañas), respeto a `prefers-reduced-motion` y selector de **Auto-actualización (`15 s` / `60 s` / `Pausado`)**.
+- **Cockpit Unificado Compacto (`< 11%` del alto de ventana):**
+  - Integra en dos filas densas el **Semáforo Dual en Vivo (Energía AC 127V + Internet WAN con cronómetro segundo a segundo)**, selector de fuente (`Supabase en vivo` o 4 simulaciones enriquecidas), filtro temporal `Desde`–`Hasta` alineado a **`America/Mexico_City` (`-06:00`)**, perfil protegido (*Cadena de Frío*, *Servidores IT*, *Hogar Crítico*) y conmutador de densidad (**`Condensada`** / **`Cómoda`**).
+- **Cinta de 8 KPIs Ejecutivos con Micro-Sparklines SVG (`Small Multiples`):**
+  1. `Continuidad eléctrica (Uptime AC %)` + delta frente a `99.500%` + sparkline diario.
+  2. `Colchón SLA hoy (432 s)` + barra proporcional de consumo (*burn rate*).
+  3. `Disponibilidad Internet (WAN %)` + estado vivo (`ONLINE` / `RETRY` / `OFFLINE`) y caídas acumuladas.
+  4. `Tiempo entre fallas (MTBF)` en horas + tasa diaria de cortes.
+  5. `Duración media (MTTR)` + **Mediana `P50`, `P90` y Percentil `P95`**.
+  6. `Pico máximo` + autonomía mínima sugerida de batería **UPS (`1.5×`)** y caída WAN máxima.
+  7. `Severidad de cortes (M / B / P)` con barra apilada proporcional inline.
+  8. `Salud del nodo Edge` (latidos `MUESTREO_OK`, cola RAM de `100` slots y `WDT 5.5 s`).
+- **Matriz Bento de 5 Gráficos Interactivos (100% SVG Nativo, Cero Dependencias Externas):**
+  1. **Curva Dual Diaria `Uptime AC` (trazo continuo) vs. `Disponibilidad WAN` (trazo punteado)** con banda sombreada de umbral SLA `99.500%`.
+  2. **Columnas Apiladas Diarias por Severidad (`Microcorte`, `Corte Breve`, `Apagón Prolongado`)** desde base cero con conteo directo.
+  3. **Mapa de Calor Horario `7 Días × 24 Horas CDMX` (`168` celdas)** con etiquetas numéricas impresas para detectar ventanas horarias críticas de inestabilidad.
+  4. **Histograma Operativo de Duraciones (`<1s` a `>60s`)** con cálculo estadístico en tiempo real de `P50`, `P90`, `P95` y `Máximo`.
+  5. **Carril Dual de Continuidad (*Swimlane AC 127V vs. Internet WAN*)** + medidores compactos de cumplimiento **`OKR 1`, `OKR 2` y `OKR 3`**.
+- **Cross-Filtering Clicable y Tablas Ordenables Accesibles (`aria-sort`):**
+  - Hacer clic (o pulsar `Enter`/`Espacio`) sobre cualquier día o celda horaria de los gráficos filtra instantáneamente las **3 tablas inferiores** (*Anomalías Eléctricas*, *Caídas/Reconexiones de Internet* y *Auditoría Diaria SLA*), las cuales cuentan con buscador instantáneo, medidores visuales inline y ordenamiento accesible por columna.
 
 ---
 
@@ -31,4 +37,4 @@ Esta carpeta aloja **[`monitor_energia_edge.html`](monitor_energia_edge.html)** 
    ```bash
    cp dashboard/supabase_config.example.js dashboard/supabase_config.local.js
    ```
-2. Coloca tu `SUPABASE_URL` y `SUPABASE_ANON_KEY` en `supabase_config.local.js` (protegido en [`.gitignore`](../.gitignore)), o bien usa el botón **«Conexión»** dentro de la interfaz para guardarlas en el `localStorage` de tu navegador.
+2. Coloca tu `SUPABASE_URL` y `SUPABASE_ANON_KEY` en `supabase_config.local.js` (protegido en [`.gitignore`](../.gitignore)), o bien usa el botón **«Conexión»** dentro de la consola para guardarlas únicamente en el `localStorage` de tu navegador.

@@ -17,10 +17,21 @@
 | **`v2.1.0`** | Semana 3–4 (Días 15–18) | Cola circular offline (`100` eventos), `WDT 5.5 s`, vistas `America/Mexico_City`, watchdog `pg_cron` y CI/CD. | [`cloud/supabase_schema.sql`](cloud/supabase_schema.sql), [`.github/workflows/arduino-ci.yml`](.github/workflows/arduino-ci.yml) y `05_supabase_telemetria_y_vistas.png` |
 | **`v2.2.0`** | Semana 4 (Días 19–20) | Rediseño experto UI/UX del **Centro Web de Decisiones (`monitor_energia_edge.html`)** con OKRs, KPIs (`MTBF`/`MTTR`/`Error Budget`), filtro temporal `Desde/Hasta` en zona CDMX, polling en vivo sin caché y política anti-spam en Telegram. | [`dashboard/monitor_energia_edge.html`](dashboard/monitor_energia_edge.html), [`dashboard/README.md`](dashboard/README.md), prueba `PV-07` y `07_dashboard_okr_decisiones.png` |
 | **`v2.4.0`** | Semana 4 (Día 21) | Rastreo extremo a extremo de **desconexiones de Internet, reconexiones (`RECONEXION_RED`) y tiempos offline** en firmware, vista `v_incidentes_conectividad` en Supabase y pestaña/franja WAN en vivo en Dashboard `v2.4`. | [`monitor_energia_v2_1.ino`](firmware/monitor_energia_v2_1/monitor_energia_v2_1.ino), [`supabase_schema.sql`](cloud/supabase_schema.sql) y [`monitor_energia_edge.html`](dashboard/monitor_energia_edge.html) |
+| **`v3.0.0`** | Semana 4 (Día 21) | Rediseño completo a **Consola Operativa Condensada y Multi-Gráfico (`v3.0`)** con las skills `frontend-design`, `kpi-dashboard-design` y `data-visualization`: 8 KPIs con sparklines y `P50/P90/P95`, Bento Grid de 5 gráficos SVG interactivos, *cross-filtering* y 3 tablas ordenables (`aria-sort`). | [`dashboard/monitor_energia_edge.html`](dashboard/monitor_energia_edge.html), [`dashboard/README.md`](dashboard/README.md) y [`.agent/skills/`](.agent/skills) |
 
 ---
 
-## [`v2.4.0`] — Semana 4 (Diciembre 2026): Rastreo de Conectividad WAN, Reconexiones y Tiempos Desconectado (Actual)
+## [`v3.0.0`] — Semana 4 (Diciembre 2026): Consola Operativa Condensada y Multi-Gráfico (`Dashboard v3.0`) (Actual)
+
+### Actividades y Decisiones Técnicas Implementadas
+- `chore(skills)`: Incorporación en [`.agent/skills/`](.agent/skills) de las skills verificadas [`frontend-design`](.agent/skills/frontend-design/SKILL.md) (`anthropics/skills`), [`kpi-dashboard-design`](.agent/skills/kpi-dashboard-design/SKILL.md) (`wshobson/agents`) y [`data-visualization`](.agent/skills/data-visualization/SKILL.md) (`anthropics/knowledge-work-plugins`).
+- `feat(dashboard)`: Rediseño integral de [`dashboard/monitor_energia_edge.html`](dashboard/monitor_energia_edge.html) a `v3.0` con **cockpit superior compacto (`< 11%` viewport)**, conmutador de densidad (`Condensada` / `Cómoda`), semáforo dual en vivo (`AC 127V` + `Internet WAN` segundo a segundo) y **cinta de 8 KPIs condensados con micro-sparklines SVG** y cálculo estadístico de percentiles **`P50`, `P90` y `P95`**.
+- `feat(dashboard)`: Construcción de un motor ligero **100% SVG nativo** (cero librerías externas CDN) que despliega simultáneamente en una **matriz Bento de 12 columnas**: (1) curva dual `Uptime AC` vs `Disponibilidad WAN` con banda SLA `99.500%`, (2) columnas apiladas diarias de severidad desde base cero, (3) **mapa de calor horario `7 días × 24 horas CDMX`**, (4) **histograma operativo de duraciones y dimensionamiento UPS** y (5) **carril dual swimlane (`AC` vs `WAN`)** junto con medidores compactos de `OKR 1..3`.
+- `feat(dashboard)`: Implementación de **cross-filtering interactivo** (clic o teclado en puntos/barras/celdas filtra las tablas inferiores) y **ordenamiento accesible por columna (`aria-sort`)** con buscador instantáneo sobre las 3 tablas de auditoría.
+
+---
+
+## [`v2.4.0`] — Semana 4 (Diciembre 2026): Rastreo de Conectividad WAN, Reconexiones y Tiempos Desconectado
 
 ### Actividades y Decisiones Técnicas Implementadas
 - `feat(firmware)`: Incorporación de cronometraje determinista de pérdida de Internet (`sinInternetActivo`, `tInicioSinInternetMs`, `marcarInicioSinInternet()`) en [`monitor_energia_v2_1.ino`](firmware/monitor_energia_v2_1/monitor_energia_v2_1.ino). Al recuperar enlace con Supabase tras una caída `>= 10 s`, el Arduino encola `RECONEXION_RED` (`estado_red = "ONLINE_RESTAURADO"`, `duracion_seg = segOffline`, `enviar_telegram = false`) sin enviar mensajes a Telegram ni usar memoria dinámica.
